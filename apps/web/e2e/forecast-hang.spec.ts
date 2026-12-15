@@ -8,7 +8,8 @@
  *   limit of the hung requests; "Try again" stands below "No forecast available." and loads the forecast.
  * - The forecast requests never answer: after the time limit of a load (LOAD_TIMEOUT_MS, the page's clock moved on)
  *   the error card says Open-Meteo did not answer in time, the loading message is gone, and "Try again" loads.
- * Every forecast request is for that one place.
+ * Every forecast request is for that one place. "Loading forecast…" stands in the phone's day slider box (REQ-737), on
+ * a PC and a tablet in the place row (REQ-955).
  */
 import type { Route } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures.ts";
@@ -58,6 +59,8 @@ const search = (page: Page) =>
   page.locator('[data-region="location"]').getByRole("combobox", { name: "Search for a place" });
 const card = (page: Page) => page.getByTestId("error-card");
 const empty = (page: Page) => page.getByTestId("day-slider-empty");
+/** "Loading forecast…": in the phone's day slider box (REQ-737), in the place row of a PC and a tablet (REQ-955). */
+const loading = (page: Page) => page.getByTestId("forecast-loading");
 const retry = (page: Page) => page.getByTestId("forecast-error").getByRole("button", { name: "Try again" });
 const chart = (page: Page) => page.locator('[data-region="meteogram"] svg.meteogram-svg-integrated');
 const latitude = (url: string) => new URL(url).searchParams.get("latitude");
@@ -67,6 +70,7 @@ async function expectError(page: Page, reason: string, place: string, timeout?: 
   await expect(card(page).locator(".error-card__text")).toHaveText("The forecast could not be loaded.", { timeout });
   await expect(card(page).getByTestId("error-card-detail")).toHaveText(reason);
   await expect(empty(page)).toHaveText("No forecast available.");
+  await expect(loading(page)).toHaveCount(0);
   await expect(retry(page)).toBeVisible();
   await expect(page.locator('[data-region="meteogram"]')).toHaveAttribute("aria-busy", "false");
   await expect(search(page)).toHaveValue(place);
@@ -91,7 +95,7 @@ test("429 while the cloud requests hang: the error comes at once at the same pla
   await page.clock.setFixedTime(FIXED_NOW);
   const forecast = await routeForecast(page, (url) => (url.includes("geopotential_height") ? "hang" : "429"));
   await page.goto(APP);
-  await expect(empty(page)).toHaveText("Loading forecast…");
+  await expect(loading(page)).toHaveText("Loading forecast…");
   const place = await search(page).inputValue();
   expect(place).not.toBe("");
   await expectError(
@@ -114,12 +118,12 @@ test("forecast requests that never answer: after the time limit the error and 'T
   await page.clock.install({ time: FIXED_NOW });
   const forecast = await routeForecast(page, () => "hang");
   await page.goto(APP);
-  await expect(empty(page)).toHaveText("Loading forecast…");
+  await expect(loading(page)).toHaveText("Loading forecast…");
   await expect.poll(() => forecast.held.length).toBeGreaterThan(0);
   const place = await search(page).inputValue();
   // Still loading shortly before the time limit, no card yet.
   await page.clock.fastForward(LOAD_TIMEOUT_MS - 5_000);
-  await expect(empty(page)).toHaveText("Loading forecast…");
+  await expect(loading(page)).toHaveText("Loading forecast…");
   await expect(card(page)).toHaveCount(0);
   await page.clock.fastForward(5_000);
   await expectError(page, "Open-Meteo did not answer in time. Please try again in a moment.", place);

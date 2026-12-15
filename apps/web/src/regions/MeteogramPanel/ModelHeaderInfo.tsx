@@ -8,7 +8,9 @@
  * (`model-label-segment` with `data-model`, `data-start-x`, `data-end-x`) and their labels (`model-header-label`);
  * they follow zoom, the day selection and sideways scrolling. They are not part of the SVG, so the copied or saved
  * image has none. On a phone or a tablet they stand there whenever the model headers are shown, also beside the weather
- * chain card, whose cards then have none (REQ-820, `modelInfoPlaces`).
+ * chain card, whose cards then have none (REQ-820, `modelInfoPlaces`). A header part of its own (`partOf` in the chain,
+ * "RUC" of ICON-D2, REQ-939) counts as a part of its model: the model's one button stands in the widest of all its parts,
+ * normally "RUC", and opens the model's popover.
  */
 import type { WeatherModel } from "@graupel/download";
 import type { MeteogramInput } from "@graupel/meteogram";
@@ -16,6 +18,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject
 import { getModelMetadataWithFallback } from "../ModelChain/chain/chainUtils.ts";
 import { ModelInfoButton, useModelInfoPlaces } from "../ModelChain/chain/ModelInfo.tsx";
 import { useChainSelection } from "../../state/index.ts";
+import { headerParts } from "./rapidUpdateHeader.ts";
 
 /** Largest icon (CSS px), as on a chain card. */
 const MAX_SIZE_PX = 16;
@@ -134,8 +137,8 @@ export interface ModelHeaderInfoProps {
    * scroll with it. Their popovers stay inside its visible box.
    */
   containerRef: RefObject<HTMLElement | null>;
-  /** The chart's weather chain, for the models behind the headers. */
-  chain: MeteogramInput["chain"];
+  /** The chart's weather chain, for the models behind the headers; a header part names its model in `partOf`. */
+  chain: readonly (MeteogramInput["chain"][number] & { partOf?: string })[];
   /** Room kept free at the right end of the last header (placeInfoButtons); a stable function. */
   reserveEnd?: (height: number) => number;
 }
@@ -148,6 +151,8 @@ export function ModelHeaderInfo({ containerRef, chain, reserveEnd }: ModelHeader
   const layerRef = useRef<HTMLDivElement | null>(null);
   const [placements, setPlacements] = useState<InfoPlacement[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  // Header parts by their model (REQ-939): "RUC" is a part of ICON-D2.
+  const parts = useMemo(() => headerParts(chain), [chain]);
 
   useLayoutEffect(() => {
     // The layer's parent is the container (its own ref is set only after this effect ran).
@@ -156,7 +161,11 @@ export function ModelHeaderInfo({ containerRef, chain, reserveEnd }: ModelHeader
     if (!shown || !layer || !root) return;
     const measure = () => {
       const origin = layer.getBoundingClientRect();
-      const next = placeInfoButtons(measureSegments(root), origin, reserveEnd);
+      const segments = measureSegments(root).map((segment) => {
+        const model = parts.get(segment.model);
+        return model ? { ...segment, model } : segment;
+      });
+      const next = placeInfoButtons(segments, origin, reserveEnd);
       setPlacements((current) => (samePlacements(current, next) ? current : next));
     };
     let frame = 0;
@@ -182,12 +191,13 @@ export function ModelHeaderInfo({ containerRef, chain, reserveEnd }: ModelHeader
       resize?.disconnect();
       window.removeEventListener("resize", schedule);
     };
-  }, [shown, reserveEnd]);
+  }, [shown, reserveEnd, parts]);
 
-  // The models behind the headers, by name, with their catalogue entries.
+  // The models behind the headers, by name, with their catalogue entries; a header part has its model's.
   const models = useMemo(() => {
     const byName = new Map<string, { model: WeatherModel; meta: WeatherModel }>();
     for (const entry of chain) {
+      if (entry.partOf) continue;
       const model: WeatherModel = { name: entry.model, max_forecast_horizon_hours: entry.sliceEndHours };
       if (entry.id !== undefined) model.id = entry.id;
       byName.set(entry.model, { model, meta: getModelMetadataWithFallback(model, available) });

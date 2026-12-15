@@ -2,8 +2,8 @@
   "meta": {
     "license": "MPL-2.0",
     "license_url": "https://mozilla.org/MPL/2.0/",
-    "generated_by": "graupel-gen 0.5.0 regions",
-    "generated_at": "2026-11-11T20:15:53Z",
+    "generated_by": "graupel-gen 0.6.0 regions",
+    "generated_at": "2026-12-12T16:45:30Z",
     "sources": [
       {
         "name": "Natural Earth 10m Admin 0 Countries",
@@ -19,11 +19,11 @@
       },
       {
         "name": "model_catalogue.json",
-        "version": "2026-11-11T19:36:24Z"
+        "version": "2026-12-12T16:24:57Z"
       },
       {
         "name": "model_domains.json",
-        "version": "2026-11-11T19:36:58Z"
+        "version": "2026-12-12T16:25:00Z"
       }
     ]
   },
@@ -182,6 +182,39 @@
       ]
     },
     {
+      "name": "Hamburg",
+      "lat": 53.551,
+      "lon": 9.994,
+      "region_id": "germany",
+      "resolution_reason": "region",
+      "main_chain_ids": [
+        "icon_d2",
+        "icon_eu",
+        "ecmwf_ifs"
+      ],
+      "cloud_chain_ids": [
+        "icon_d2",
+        "icon_eu",
+        "ecmwf_ifs025"
+      ]
+    },
+    {
+      "name": "Warschau",
+      "lat": 52.2297,
+      "lon": 21.0122,
+      "region_id": "poland",
+      "resolution_reason": "region",
+      "main_chain_ids": [
+        "dmi_harmonie_arome_europe",
+        "icon_eu",
+        "ecmwf_ifs"
+      ],
+      "cloud_chain_ids": [
+        "icon_eu",
+        "ecmwf_ifs025"
+      ]
+    },
+    {
       "name": "Wien",
       "lat": 48.208,
       "lon": 16.373,
@@ -273,11 +306,13 @@
       "region_id": "usa",
       "resolution_reason": "region",
       "main_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ncep_nbm_conus",
         "ecmwf_ifs"
       ],
       "cloud_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ecmwf_ifs025"
       ]
@@ -289,11 +324,13 @@
       "region_id": "usa",
       "resolution_reason": "region",
       "main_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ncep_nbm_conus",
         "ecmwf_ifs"
       ],
       "cloud_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ecmwf_ifs025"
       ]
@@ -305,11 +342,13 @@
       "region_id": "usa",
       "resolution_reason": "region",
       "main_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ncep_nbm_conus",
         "ecmwf_ifs"
       ],
       "cloud_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ecmwf_ifs025"
       ]
@@ -321,11 +360,13 @@
       "region_id": "usa",
       "resolution_reason": "region",
       "main_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ncep_nbm_conus",
         "ecmwf_ifs"
       ],
       "cloud_chain_ids": [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ecmwf_ifs025"
       ]
@@ -392,6 +433,23 @@
       ],
       "cloud_chain_ids": [
         "cmc_gem_rdps",
+        "ecmwf_ifs025"
+      ]
+    },
+    {
+      "name": "Toronto",
+      "lat": 43.653,
+      "lon": -79.383,
+      "region_id": "canada",
+      "resolution_reason": "region",
+      "main_chain_ids": [
+        "cmc_gem_hrdps",
+        "ncep_rrfs_conus",
+        "ecmwf_ifs"
+      ],
+      "cloud_chain_ids": [
+        "cmc_gem_hrdps",
+        "ncep_rrfs_conus",
         "ecmwf_ifs025"
       ]
     },

@@ -11,9 +11,11 @@ import {
   downloadTextFile,
   modelHeadersChoice,
   readArchiveDays,
+  readAvalancheButton,
   readDewPoint,
   readHideInstallButton,
   readHistorySlider,
+  readModelSwitch,
   readLegend,
   readRelativeHumidity,
   readScaleToVisibleRange,
@@ -25,9 +27,11 @@ import {
   replaceFavorites,
   serializeSettingsFile,
   setArchiveDays,
+  setAvalancheButton,
   setColorMode,
   setDewPoint,
   setHideInstallButton,
+  setModelSwitch,
   setHistorySlider,
   setLegend,
   setMapProvider,
@@ -61,8 +65,8 @@ export interface SettingsTransfer {
  * and the cloud chain card are shown, the map provider, the start place, the model headers, the day slider with its
  * days, the dew point option (REQ-593), the relative humidity option (REQ-650), whether the axes follow the zoom
  * (REQ-656), whether the meteogram shows its legend (REQ-639), the days the archive of the installed app keeps and
- * whether its history slider is shown on a phone (REQ-686), whether the website hides its install button (REQ-809)
- * and the favourites as a JSON file and loads them back. On import the file's favourites are added to the current ones
+ * whether its history slider is shown on a phone (REQ-686), whether the website hides its install button (REQ-809),
+ * whether the avalanche report button is shown (REQ-920) and the favourites as a JSON file and loads them back. On import the file's favourites are added to the current ones
  * (REQ-817, `mergeFavorites`). A refused file changes nothing and shows why in an error card (REQ-492). The buttons sit in the heading row (REQ-469), the success message in the body.
  */
 export function useSettingsTransfer(): SettingsTransfer {
@@ -92,6 +96,8 @@ export function useSettingsTransfer(): SettingsTransfer {
         archiveDays: readArchiveDays(),
         historySlider: readHistorySlider(),
         hideInstallButton: readHideInstallButton(),
+        avalancheButton: readAvalancheButton(),
+        modelSwitch: readModelSwitch(),
       },
       favorites: readStoredFavorites() ?? config.favorites.presets,
     });
@@ -138,6 +144,8 @@ export function useSettingsTransfer(): SettingsTransfer {
     if (settings.archiveDays !== undefined) setArchiveDays(settings.archiveDays);
     if (settings.historySlider !== undefined) setHistorySlider(settings.historySlider);
     if (settings.hideInstallButton !== undefined) setHideInstallButton(settings.hideInstallButton);
+    if (settings.avalancheButton !== undefined) setAvalancheButton(settings.avalancheButton);
+    if (settings.modelSwitch !== undefined) setModelSwitch(settings.modelSwitch);
     dismiss("settings.transfer");
     setStatus({ kind: "imported" });
   };

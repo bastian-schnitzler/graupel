@@ -14,7 +14,7 @@ import { MIN_QUERY_LENGTH, type PlaceSuggestion } from "../../services/geocoding
 import { useErrorNotice, useNotices, type Notice } from "../../state/index.ts";
 import type { LocationServices } from "./LocationPicker.tsx";
 import { Icon } from "./Icon.tsx";
-import { formatElevation, nextIndex } from "./format.ts";
+import { nextIndex } from "./format.ts";
 
 /** Devices with a touch screen, where the field brings up an on-screen keyboard. */
 const TOUCH_QUERY = "(pointer: coarse)";
@@ -26,6 +26,17 @@ const GPS_ERRORS: Record<number, MessageKey> = {
   2: "location.gps.unavailable",
   3: "location.gps.timeout",
 };
+
+/**
+ * A chosen hit of the place search (REQ-952): its elevation, whatever field the search service put it in, is only the
+ * stand-in for when the elevation API has none, so the place takes the way of a point on the map and gets its
+ * elevation from the elevation API at its coordinates.
+ */
+export function searchHit(place: Place): Place {
+  const { elevation, ...rest } = place;
+  const fallback = rest.fallbackElevation ?? elevation;
+  return fallback === undefined ? rest : { ...rest, fallbackElevation: fallback };
+}
 
 /**
  * The card for an error of the GPS (REQ-492), by the code of the Geolocation API: after a denial with where to allow
@@ -69,7 +80,7 @@ export function PlaceSearch({
   onLocate,
   loading = false,
 }: PlaceSearchProps) {
-  const { t, language, locale } = useI18n();
+  const { t, language } = useI18n();
   const { geolocation, locationHint } = services;
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -148,7 +159,7 @@ export function PlaceSearch({
 
   const pick = (next: Place) => {
     finish();
-    onPick(next);
+    onPick(searchHit(next));
   };
 
   const onQueryChange = (value: string) => {
@@ -330,10 +341,8 @@ export function PlaceSearch({
                   onClick={() => pick(suggestion)}
                 >
                   <span className="location__option-name">{suggestion.name}</span>
+                  {/* No elevation: the place search's is not shown any more (REQ-952). */}
                   {region && <span className="location__option-region">{region}</span>}
-                  {suggestion.elevation !== undefined && (
-                    <span className="location__option-elevation">{formatElevation(suggestion.elevation, locale, t)}</span>
-                  )}
                 </li>
               );
             })}

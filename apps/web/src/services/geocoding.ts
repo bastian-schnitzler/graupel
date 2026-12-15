@@ -49,7 +49,11 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 
-/** Maps one result of the geocoding API to a suggestion; `null` when name or coordinates are missing. */
+/**
+ * Maps one result of the geocoding API to a suggestion; `null` when name or coordinates are missing. Its elevation
+ * (GeoNames) is only the stand-in for when the elevation API has none (REQ-952): like a point on the map, the chosen
+ * place gets its elevation from the elevation API at its coordinates.
+ */
 export function toSuggestion(item: GeocodingResult): PlaceSuggestion | null {
   const name = text(item.name);
   const lat = finite(item.latitude);
@@ -57,7 +61,7 @@ export function toSuggestion(item: GeocodingResult): PlaceSuggestion | null {
   if (!name || lat === undefined || lon === undefined) return null;
   const suggestion: PlaceSuggestion = { name, lat, lon };
   const elevation = finite(item.elevation);
-  if (elevation !== undefined) suggestion.elevation = elevation;
+  if (elevation !== undefined) suggestion.fallbackElevation = elevation;
   const admin1 = text(item.admin1);
   if (admin1) suggestion.admin1 = admin1;
   const country = text(item.country);

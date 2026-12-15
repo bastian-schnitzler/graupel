@@ -52,17 +52,19 @@ describe("normalizeRing", () => {
     const ring = normalizeRing(raw) as Ring;
     const [west, south, east, north] = ringBox(ring);
     expect(east - west).toBeCloseTo(360, 9);
-    expect([south, north]).toEqual([-1.137, 90]);
+    // The rectangle of the rotated RDPS grid since May 2026 (REQ-929): its southernmost corner is the first grid point
+    // (3.772° S, 124.613° W); the boundary starts west of the antimeridian.
+    expect([south, north]).toEqual([-3.772, 90]);
     expect(ring.slice(-5)).toEqual([
-      [311.411, 14.594],
-      [316.451, 19.881],
-      [316.451, 90],
-      [-43.549, 90],
-      [-43.549, 19.881],
+      [179.321, 40.027],
+      [180.962, 39.389],
+      [180.962, 90],
+      [-179.038, 90],
+      [-179.038, 39.389],
     ]);
     expect(ring.at(-1)).toEqual(ring[0]);
-    // The wedge between the last and first boundary vertex (311.4° to 316.5° east = 48.6° to 43.5° west) was outside
-    // the raw ring before GEN-S2 (REQ-441): central Greenland and the Labrador Sea.
+    // The wedge between the last and first boundary vertex of the measured domain (48.6° to 43.5° west) was outside
+    // the raw ring before GEN-S2 (REQ-441): central Greenland and the Labrador Sea. The rotated grid holds it too.
     for (const [lon, lat] of [
       [-46, 70],
       [-45, 62],
@@ -93,8 +95,8 @@ describe("normalizeRing", () => {
     const ring = rdps.ring as Ring;
     const outline = rdps.outline as Ring;
     expect(outline.some(([, lat]) => lat === 90)).toBe(false);
-    expect(outline[0]).toEqual([-43.549, 19.881]);
-    expect(outline.at(-1)).toEqual([316.451, 19.881]);
+    expect(outline[0]).toEqual([-179.038, 39.389]);
+    expect(outline.at(-1)).toEqual([180.962, 39.389]);
     expect(outline).toHaveLength(ring.length - 3);
     const icon = models.find((m) => m.id === "icon_d2")!;
     expect(icon.outline).toBe(icon.ring);
@@ -164,9 +166,9 @@ describe("normalizeRing", () => {
 });
 
 describe("buildModels", () => {
-  it("joins domains and catalogue: 47 models, regional ones with a ring, global ones listed", () => {
-    expect(models).toHaveLength(47);
-    expect(models.filter((m) => m.ring)).toHaveLength(25);
+  it("joins domains and catalogue: 46 models, regional ones with a ring, global ones listed", () => {
+    expect(models).toHaveLength(46);
+    expect(models.filter((m) => m.ring)).toHaveLength(24);
     const globals = models.filter((m) => !m.ring).map((m) => m.id);
     expect(globals).toHaveLength(22);
     expect(globals).toContain("ecmwf_ifs");
@@ -217,7 +219,6 @@ describe("buildModels", () => {
       meteoswiss_icon_seamless: "Europe",
       metno_nordic: "Europe",
       ncep_hrrr_conus: "North America",
-      ncep_nam_conus: "North America",
       ncep_nbm_conus: "North America",
       // RRFS, HRRR's successor since November 2026 (REQ-768).
       ncep_rrfs_conus: "North America",

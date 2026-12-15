@@ -74,7 +74,7 @@ const openSettings = () => fireEvent.click(screen.getByRole("button", { name: "S
 const section = () => within(popup()).queryByRole("radiogroup", { name: "Hide the “Install” button" });
 
 describe("hide the install button (REQ-809)", () => {
-  it("is the last section of the tab Design, after colour mode and map, with Yes and No, No without a choice", () => {
+  it("is the last section of the tab Design, after colour mode, map and the avalanche button, with Yes and No, No without a choice", () => {
     wrap(<HeaderContainer appMode={website()} installPrompt={noPrompt()} />);
     openSettings();
     expect(within(popup()).getByRole("tab", { name: "Design" }).getAttribute("aria-selected")).toBe("true");
@@ -82,6 +82,7 @@ describe("hide the install button (REQ-809)", () => {
     expect(within(panel).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
       "Colour mode",
       "Map",
+      "Show the “Avalanche report” button",
       "Hide the “Install” button",
     ]);
     const group = section()!;
@@ -140,7 +141,11 @@ describe("hide the install button (REQ-809)", () => {
     openSettings();
     expect(within(popup()).getByRole("tab", { name: "Design" }).getAttribute("aria-selected")).toBe("true");
     const panel = within(popup()).getByRole("tabpanel");
-    expect(within(panel).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Colour mode", "Map"]);
+    expect(within(panel).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Colour mode",
+      "Map",
+      "Show the “Avalanche report” button",
+    ]);
     expect(within(popup()).queryByRole("radiogroup", { name: "Hide the “Install” button", hidden: true })).toBeNull();
   });
 

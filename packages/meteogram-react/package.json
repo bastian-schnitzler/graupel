@@ -1,6 +1,6 @@
 {
   "name": "@graupel/meteogram-react",
-  "version": "0.12.3",
+  "version": "0.14.0",
   "description": "React-Hülle der Graupel-Meteogramm-Bibliothek",
   "license": "MPL-2.0",
   "type": "module",

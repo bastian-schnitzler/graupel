@@ -151,9 +151,11 @@ test("the button stands between save and full screen and loads the forecast anew
   api.hold = new Promise((resolve) => (release = resolve));
   await page.getByRole("button", { name: "Reload the forecast" }).click();
 
-  // Meanwhile the first load's message in the day slider's box (REQ-737); the chart stays.
+  // Meanwhile "Loading forecast…" in the place row (REQ-955), no box over the days; the chart stays.
   const loading = page.getByTestId("forecast-loading");
   await expect(loading).toHaveText("Loading forecast…");
+  await expect(page.getByTestId("header-status-slot").getByTestId("forecast-loading")).toBeVisible();
+  await expect(page.getByTestId("day-slider-loading")).toHaveCount(0);
   await expect(chart(page)).toBeVisible();
   // The client asks at most four at a time: the first ones wait.
   await expect.poll(() => api.forecasts.length).toBeGreaterThan(first.length);

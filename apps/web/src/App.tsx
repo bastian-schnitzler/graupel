@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { AvalancheReportProvider } from "./avalanche/report.ts";
 import { NoticesProvider } from "./components/ErrorCards.tsx";
 import { useConfig } from "./config/index.ts";
 import { DialogsProvider } from "./dialogs/index.ts";
@@ -11,15 +12,17 @@ import { HeaderContainer, PhoneMenu } from "./regions/Header/index.ts";
 import { HistorySlider } from "./regions/History/index.ts";
 import { LocationPicker } from "./regions/LocationPicker/index.ts";
 import { MeteogramPanel } from "./regions/MeteogramPanel/index.ts";
-import { ModelChain } from "./regions/ModelChain/index.ts";
+import { ModelChain, ModelSwitchDialog } from "./regions/ModelChain/index.ts";
 import { SliderCaptionProvider } from "./state/sliderCaption.tsx";
 import { FooterSlotProvider } from "./state/footerSlot.tsx";
+import { HeaderStatusProvider } from "./state/headerStatus.tsx";
 import { usePhone } from "./state/phoneLandscape.ts";
 import {
   ChainProvider,
   DaySelectionProvider,
   ForecastProvider,
   HistoryProvider,
+  LoadingIndicatorProvider,
   LocationProvider,
   useAppMode,
   useDaySlider,
@@ -59,34 +62,48 @@ export function App() {
         <DialogsProvider>
           <LocationProvider>
             <ChainProvider>
-              <ForecastProvider>
-                <DaySelectionProvider>
-                  {/* The installed app archives each fetch and may show an archived one instead (REQ-684). */}
-                  <HistoryProvider>
-                    <PageTitle />
-                    {/* The meteogram puts its copy and save buttons into the footer's row on a phone (REQ-541). */}
-                    <FooterSlotProvider>
-                      {/* On a phone it puts place and elevation between the day slider's grips (REQ-562). */}
-                      <SliderCaptionProvider>
-                        <AppLayout
-                          location={<LocationPicker end={phoneTop ? <PhoneMenu /> : undefined} />}
-                          header={phoneTop ? undefined : <HeaderContainer />}
-                          topCard={!phoneTop}
-                          topRow={tablet && !phoneTop}
-                          topRef={topRef}
-                          tablet={tablet}
-                          flushTop={flushTop}
-                          modelChain={config.modelChain ? <ModelChain /> : undefined}
-                          historySlider={<HistorySlider />}
-                          daySlider={<DaySliderCard />}
-                          meteogram={<MeteogramPanel />}
-                          footer={<Footer />}
-                        />
-                      </SliderCaptionProvider>
-                    </FooterSlotProvider>
-                  </HistoryProvider>
-                </DaySelectionProvider>
-              </ForecastProvider>
+              {/* One loading indicator for every load of the forecast (REQ-955). */}
+              <LoadingIndicatorProvider>
+                <ForecastProvider>
+                  {/* With the avalanche report button on, the report of the place, after the weather (REQ-921). */}
+                  <AvalancheReportProvider>
+                    <DaySelectionProvider>
+                      {/* The installed app archives each fetch and may show an archived one instead (REQ-684). */}
+                      <HistoryProvider>
+                        <PageTitle />
+                        {/* REQ-933: the switch dialog of a weather chain model, opened from the model's info. */}
+                        <ModelSwitchDialog />
+                        {/* The meteogram puts its copy and save buttons into the footer's row on a phone (REQ-541). */}
+                        <FooterSlotProvider>
+                          {/* On a phone it puts place and elevation between the day slider's grips (REQ-562). */}
+                          <SliderCaptionProvider>
+                            {/*
+                             * On a PC and a tablet it puts the loading display into the place row's free room
+                             * (REQ-940, REQ-955).
+                             */}
+                            <HeaderStatusProvider>
+                              <AppLayout
+                                location={<LocationPicker end={phoneTop ? <PhoneMenu /> : undefined} />}
+                                header={phoneTop ? undefined : <HeaderContainer />}
+                                topCard={!phoneTop}
+                                topRow={tablet && !phoneTop}
+                                topRef={topRef}
+                                tablet={tablet}
+                                flushTop={flushTop}
+                                modelChain={config.modelChain ? <ModelChain /> : undefined}
+                                historySlider={<HistorySlider />}
+                                daySlider={<DaySliderCard />}
+                                meteogram={<MeteogramPanel />}
+                                footer={<Footer />}
+                              />
+                            </HeaderStatusProvider>
+                          </SliderCaptionProvider>
+                        </FooterSlotProvider>
+                      </HistoryProvider>
+                    </DaySelectionProvider>
+                  </AvalancheReportProvider>
+                </ForecastProvider>
+              </LoadingIndicatorProvider>
             </ChainProvider>
           </LocationProvider>
         </DialogsProvider>

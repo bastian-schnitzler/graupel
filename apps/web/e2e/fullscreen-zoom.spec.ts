@@ -9,7 +9,9 @@
  *
  * The fake forecast is calm (wind 5 km/h, gusts 12 km/h, 0.4 mm every sixth hour: axes to 2 mm and 15 km/h) until
  * 02:00 of the day after tomorrow and stormy from then on (wind 40 km/h, gusts 70 km/h, 8 mm every third hour: axes to
- * 10 mm and 75 km/h).
+ * 10 mm and 100 km/h). The wind maximum lies at the top edge of the area, the smallest step that keeps the gusts below
+ * the arrows (REQ-950); in the high wind area of the full-screen view that is 15 km/h for the calm part (20 km/h on the
+ * page).
  */
 import { expect, test, type Locator, type Page, ownDevice } from "./fixtures.ts";
 import { fakeForecast } from "./openMeteo.ts";
@@ -27,7 +29,7 @@ interface Axes {
   precip: string | null;
   wind: string | null;
 }
-const STORMY: Axes = { precip: "10 mm", wind: "75 km/h" };
+const STORMY: Axes = { precip: "10 mm", wind: "100 km/h" };
 const CALM: Axes = { precip: "2 mm", wind: "15 km/h" };
 
 test.use({ viewport: { width: 1280, height: 900 }, locale: "en-GB", timezoneId: "UTC" });

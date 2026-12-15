@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Loading message (REQ-737): "Loading forecast…" stands once on the page, in the day slider's box, with a turning
- * refresh symbol before it; the meteogram below has no second message. A reload from the desktop's refresh button
- * (REQ-637) shows the same box over the days, so nothing moves. With `prefers-reduced-motion` the symbol stands still.
- * The pull to refresh on a phone shows the same box: meteogram-pull-refresh.spec.ts.
+ * Loading message: "Loading forecast…" stands once on the page with a turning refresh symbol before it. On a phone
+ * (REQ-737) in the day slider's box; the meteogram below has no second message. On a PC (REQ-955) in the middle of the
+ * place row, without frame, and day slider and meteogram wait for the first load's end; a reload from the desktop's
+ * refresh button (REQ-637) shows the same display there, without a box over the days, so nothing moves. With
+ * `prefers-reduced-motion` the symbol stands still. The pull to refresh on a phone shows the day slider's box:
+ * meteogram-pull-refresh.spec.ts; the other events and classes: loading-indicator.spec.ts.
  */
 import { expect, test, type Page, ownDevice } from "./fixtures.ts";
 import { fakeForecast } from "./openMeteo.ts";
@@ -46,8 +48,15 @@ test.afterEach(() => {
 });
 
 const message = (page: Page) => page.getByTestId("forecast-loading");
-const icon = (page: Page) => message(page).locator(".day-slider__loading-icon");
+/** The symbol: the day slider's on a phone (REQ-737), the place row's on a PC (REQ-955). */
+const icon = (page: Page) => message(page).locator(".day-slider__loading-icon, .meteogram__status-icon");
 const chart = (page: Page) => page.locator('[data-region="meteogram"] svg.meteogram-svg-integrated');
+
+/** Where the message stands and how its symbol turns, per device. */
+const PLACE = {
+  phone: { region: '[data-region="day-slider"]', turn: "day-slider-loading-turn", picture: '[data-region="day-slider"]' },
+  desktop: { region: '[data-region="location"]', turn: "meteogram-status-turn", picture: ".app__top" },
+} as const;
 
 /** How the symbol moves: the animation and transform of its group that turns (REQ-860). */
 const motion = (page: Page) =>
@@ -56,11 +65,11 @@ const motion = (page: Page) =>
     return { animation: style.animationName, transform: style.transform };
   });
 
-/** The one message in the day slider, the symbol right before the text on its line, none in the meteogram. */
-async function expectOneMessage(page: Page) {
+/** The one message in `region`, the symbol right before the text on its line, none in the meteogram. */
+async function expectOneMessage(page: Page, region: string) {
   await expect(page.getByText("Loading forecast…")).toHaveCount(1);
   await expect(message(page)).toHaveText("Loading forecast…");
-  await expect(page.locator('[data-region="day-slider"]').getByTestId("forecast-loading")).toHaveCount(1);
+  await expect(page.locator(region).getByTestId("forecast-loading")).toHaveCount(1);
   await expect(page.locator('[data-region="meteogram"]').getByText("Loading forecast…")).toHaveCount(0);
   await expect(icon(page)).toBeVisible();
   const symbol = (await icon(page).boundingBox())!;
@@ -81,17 +90,26 @@ for (const [device, use] of [
   test.describe(device, () => {
     test.use(use);
     ownDevice();
+    const { region, turn, picture } = PLACE[device];
 
-    test("the first load's message stands once, in the top box with a turning symbol", async ({ page }) => {
+    test("REQ-955: the first load's message stands once, with a turning symbol (phone: the top box, PC: the place row)", async ({
+      page,
+    }) => {
       holdAnswers();
       await page.goto(APP);
-      await expectOneMessage(page);
-      await expect(page.getByTestId("day-slider-empty")).toBeVisible();
+      await expectOneMessage(page, region);
+      if (device === "phone") {
+        await expect(page.getByTestId("day-slider-empty")).toBeVisible();
+      } else {
+        // REQ-955: no day slider (nor its "Horizon" box) and no meteogram until the first load has ended.
+        await expect(page.locator('[data-region="day-slider"]')).toHaveCount(0);
+        await expect(page.locator('[data-region="meteogram"]')).toHaveCount(0);
+      }
       await page.waitForTimeout(600);
-      await expectOneMessage(page);
-      expect((await motion(page)).animation).toBe("day-slider-loading-turn");
+      await expectOneMessage(page, region);
+      expect((await motion(page)).animation).toBe(turn);
       // Animations stand still in the picture.
-      await expect(page.locator('[data-region="day-slider"]')).toHaveScreenshot(`loading-first-${device}.png`, {
+      await expect(page.locator(picture)).toHaveScreenshot(`loading-first-${device}.png`, {
         maxDiffPixelRatio: 0.01,
       });
       release();
@@ -104,7 +122,7 @@ for (const [device, use] of [
       await page.emulateMedia({ reducedMotion: "reduce" });
       holdAnswers();
       await page.goto(APP);
-      await expectOneMessage(page);
+      await expectOneMessage(page, region);
       expect(await motion(page)).toEqual({ animation: "none", transform: "none" });
       // Still after a while.
       await page.waitForTimeout(300);
@@ -117,33 +135,30 @@ test.describe("desktop reload", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   ownDevice();
 
-  test("the refresh button's reload shows the same box over the days; nothing moves (REQ-637)", async ({ page }) => {
+  test("REQ-955: the refresh button's reload shows the display in the place row, no box over the days; nothing moves (REQ-637)", async ({
+    page,
+  }) => {
     await page.goto(APP);
     await expect(chart(page)).toBeVisible();
-    const box = page.getByTestId("day-slider-loading");
-    await expect(box).toBeHidden();
     const slider = (await page.locator('[data-region="day-slider"]').boundingBox())!;
+    const top = (await page.locator(".app__top").boundingBox())!;
     const chartTop = (await page.getByTestId("meteogram-scroll").boundingBox())!.y;
 
     holdAnswers();
     await page.getByRole("button", { name: "Reload the forecast" }).click();
-    await expectOneMessage(page);
-    await expect(box).toBeVisible();
-    expect((await motion(page)).animation).toBe("day-slider-loading-turn");
-    // Over the strip of days, inside the slider, which keeps its size; the chart keeps its place.
-    const covered = (await box.boundingBox())!;
-    const strip = (await page.getByTestId("day-slider-track").boundingBox())!;
-    expect(covered.y).toBeGreaterThanOrEqual(slider.y);
-    expect(covered.y + covered.height).toBeLessThanOrEqual(slider.y + slider.height + 0.5);
-    expect(covered.x).toBeCloseTo(strip.x, 0);
-    expect(covered.width).toBeCloseTo(strip.width, 0);
+    // At once (the first event, REQ-955), in the place row.
+    await expectOneMessage(page, PLACE.desktop.region);
+    await expect(page.getByTestId("day-slider-loading")).toHaveCount(0);
+    expect((await motion(page)).animation).toBe(PLACE.desktop.turn);
+    // Slider, place row and chart keep their size and place.
     expect(await page.locator('[data-region="day-slider"]').boundingBox()).toEqual(slider);
+    expect(await page.locator(".app__top").boundingBox()).toEqual(top);
     expect((await page.getByTestId("meteogram-scroll").boundingBox())!.y).toBe(chartTop);
-    // Also once the load takes a while: no second message over the chart (REQ-497's delay is 400 ms).
+    // Also once the load takes a while: no second message over the chart.
     await page.waitForTimeout(600);
-    await expectOneMessage(page);
-    await expect(page.locator(".meteogram__status")).toHaveCount(0);
-    await expect(page.locator('[data-region="day-slider"]')).toHaveScreenshot("loading-reload-desktop.png", {
+    await expectOneMessage(page, PLACE.desktop.region);
+    await expect(page.locator('[data-region="meteogram"] .meteogram__status')).toHaveCount(0);
+    await expect(page.locator(".app__top")).toHaveScreenshot("loading-reload-desktop.png", {
       maxDiffPixelRatio: 0.01,
     });
 
@@ -153,7 +168,6 @@ test.describe("desktop reload", () => {
 
     release();
     await expect(message(page)).toHaveCount(0);
-    await expect(box).toBeHidden();
     expect((await page.getByTestId("meteogram-scroll").boundingBox())!.y).toBe(chartTop);
   });
 });

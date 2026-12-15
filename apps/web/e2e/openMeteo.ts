@@ -93,5 +93,8 @@ export async function mockOpenMeteo(page: Page): Promise<string[]> {
   await page.route("https://single-runs-api.open-meteo.com/**", (route) =>
     route.fulfill({ json: { timezone: "GMT", hourly: { time: [] } } }),
   );
+  // The elevation API has no value unless a test answers it itself (its own route comes first): a hit of the place
+  // search then shows the search's elevation, which stands in (REQ-952), and no request leaves the browser.
+  await page.route("https://api.open-meteo.com/v1/elevation**", (route) => route.fulfill({ json: { elevation: [null] } }));
   return requests;
 }

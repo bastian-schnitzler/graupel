@@ -14,6 +14,7 @@ import {
 import { applyDayShortcut, dayShortcutAllowed, dayShortcutForCode } from "../../state/dayShortcuts.ts";
 import { useForecast } from "../../state/forecast.ts";
 import { useTablet } from "../../state/deviceClass.ts";
+import { useLoadingIndicator, useLoadingInHeader } from "../../state/loadingIndicator.tsx";
 import { usePhone } from "../../state/phoneLandscape.ts";
 import { useSliderCaptionRef } from "../../state/sliderCaption.tsx";
 import { withoutTrailingDot } from "./dayNumbers.ts";
@@ -216,9 +217,9 @@ function useDayLabels(days: readonly ForecastDay[], timeZone: string) {
 }
 
 /**
- * "Loading forecast…" with a turning refresh symbol before it (REQ-737), the one message of a load on the page; without
- * `text` only the symbol (while the chart is pulled down, before a reload). The symbol stands still with
- * `prefers-reduced-motion`.
+ * "Loading forecast…" with a turning refresh symbol before it (REQ-737), on a phone the display of a first load or a
+ * reload (REQ-955); without `text` only the symbol (while the chart is pulled down, before a reload). The symbol stands
+ * still with `prefers-reduced-motion`.
  */
 function LoadingMessage({ text = false }: { text?: boolean }) {
   const t = useT();
@@ -270,14 +271,22 @@ function LoadingMessage({ text = false }: { text?: boolean }) {
  * upward or downward one still scrolls the page.
  *
  * While the slider is shown, keys select days on the whole page (REQ-533, `useDayShortcuts`).
+ *
+ * Loading (REQ-955): on a phone the slider's box is the display of a first load (in place of the days) and of a reload
+ * the user asked for (over the days). On a PC and a tablet the display stands in the place row: there is no loading box
+ * here, and at the first load without a forecast the slider waits until it has ended. "No forecast available." after
+ * an error stays (REQ-739, REQ-740).
  */
 export function DaySlider() {
   const t = useT();
   // Hint over the grips and the selection: a double click selects the whole period (REQ-640).
   const wholeHint = t("daySlider.wholeHint");
-  const { status, result, refreshing = false } = useForecast();
-  // A reload the user asked for (refresh button, REQ-637; pull to refresh, REQ-638): the box says so over the days.
-  const reloading = refreshing && result !== undefined;
+  const { status, result } = useForecast();
+  const loading = useLoadingIndicator();
+  const loadingInHeader = useLoadingInHeader();
+  // A phone's first load or reload the user asked for (refresh, REQ-637; pull to refresh, REQ-638): the box says so.
+  const firstLoad = !loadingInHeader && loading.event === "first";
+  const reloading = firstLoad && result !== undefined;
   const { days, timeZone, selection, whole, setSelection } = useForecastDays();
   const labels = useDayLabels(days, timeZone);
   const tablet = useTablet();
@@ -510,6 +519,9 @@ export function DaySlider() {
       ? (labels[from]?.full ?? "")
       : t("daySlider.rangeText", { from: labels[from]?.full ?? "", to: labels[to]?.full ?? "" });
 
+  // REQ-955: on a PC and a tablet no box "Horizon" at the first load; the slider appears once the forecast is there.
+  if (loadingInHeader && status === "loading" && result === undefined) return null;
+
   return (
     <section
       // Without days on a phone, also turned to landscape, no card and no label "Horizon" around the message (REQ-740):
@@ -525,6 +537,7 @@ export function DaySlider() {
       <div className="day-slider" role="group" aria-label={t("daySlider.label")}>
         {count === 0 ? (
           <p className="day-slider__empty" data-testid="day-slider-empty">
+            {/* Without a forecast every load is a first one (REQ-955), from the first render on. */}
             {status === "loading" ? <LoadingMessage text /> : t("daySlider.noData")}
           </p>
         ) : (
@@ -687,17 +700,20 @@ export function DaySlider() {
             {/* On a phone place and elevation, centred in the row of the grips (REQ-562); the meteogram fills it. */}
             <div className="day-slider__caption" ref={captionRef} data-testid="day-slider-caption" />
             {/*
-             * The same box as at the first load, over the days, so nothing moves (REQ-737): with the turning symbol and
-             * "Loading forecast…" while a reload runs; while the chart is pulled down only the symbol, which turns with
-             * the pull (DaySlider.css, `data-meteogram-pull` of usePullToRefresh.ts).
+             * On a phone the same box as at the first load, over the days, so nothing moves (REQ-737): with the turning
+             * symbol and "Loading forecast…" while a reload runs; while the chart is pulled down only the symbol, which
+             * turns with the pull (DaySlider.css, `data-meteogram-pull` of usePullToRefresh.ts). Not on a PC or a
+             * tablet, where the display stands in the place row (REQ-955).
              */}
-            <div
-              className="day-slider__loading"
-              data-testid="day-slider-loading"
-              data-loading={reloading ? "" : undefined}
-            >
-              <LoadingMessage text={reloading} />
-            </div>
+            {!loadingInHeader && (
+              <div
+                className="day-slider__loading"
+                data-testid="day-slider-loading"
+                data-loading={reloading ? "" : undefined}
+              >
+                <LoadingMessage text={reloading} />
+              </div>
+            )}
           </div>
         )}
         {count > 0 && (

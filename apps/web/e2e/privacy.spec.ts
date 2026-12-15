@@ -27,6 +27,7 @@ for (const width of [375, 1280]) {
       "Hosting on GitHub Pages",
       "Weather data from Open-Meteo",
       "Map",
+      "Avalanche report",
       "Location and IP address",
       "Storage in your browser",
       "Your rights",

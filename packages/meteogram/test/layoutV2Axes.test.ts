@@ -230,8 +230,9 @@ describe("axisPresetFor", () => {
 
 describe("rules in the drawn chart", () => {
   it("steps change the wind axis maximum", () => {
-    expect(scaleOf({}, "wind").max).toBe(40);
-    expect(scaleOf({ layout: withLeftAxis("wind", { steps: [45, 90] }) }, "wind").max).toBe(45);
+    // REQ-949: the axis reaches the top edge; the gusts need more than 40 km/h below the arrows.
+    expect(scaleOf({}, "wind").max).toBe(50);
+    expect(scaleOf({ layout: withLeftAxis("wind", { steps: [55, 90] }) }, "wind").max).toBe(55);
   });
 
   it("scope all keeps the axis on all data while zoomed, visible makes it follow", () => {
@@ -246,14 +247,15 @@ describe("rules in the drawn chart", () => {
   it("padding moves the extremes of the axis", () => {
     const base = scaleOf({}, "wind");
     const moved = scaleOf({ layout: withLeftAxis("wind", { padding: { top: 5, bottom: 7 } }) }, "wind");
-    expect([base.paddingTop, base.paddingBottom]).toEqual([25, 0]);
+    // REQ-949: the wind axis has no padding, its maximum lies at the area's top edge.
+    expect([base.paddingTop, base.paddingBottom]).toEqual([0, 0]);
     expect([moved.paddingTop, moved.paddingBottom]).toEqual([5, 7]);
   });
 
   it("format sets the maximum label", () => {
     const panel = windPanel({ layout: withLeftAxis("wind", { format: { decimals: 1 } }) });
     const max = findAll(panel, (node) => node.tag === "text" && node.key === "axis-max")[0]!;
-    expect(textContent(max)).toBe("40.0 km/h");
+    expect(textContent(max)).toBe("50.0 km/h");
   });
 
   it("draws further guides at a value or share, solid or without label, and leaves out those outside the axis", () => {
@@ -263,10 +265,11 @@ describe("rules in the drawn chart", () => {
       }),
     });
     const lineOf = (testId: string) => findAll(panel, (node) => node.attrs["data-testid"] === testId)[0];
-    expect(Number(lineOf("wind-mid-line")!.attrs["data-value"])).toBe(20);
+    // REQ-949: the axis reaches the top edge, maximum 50 km/h.
+    expect(Number(lineOf("wind-mid-line")!.attrs["data-value"])).toBe(25);
     expect(Number(lineOf("wind-guide-2-line")!.attrs["data-value"])).toBe(10);
     const solid = lineOf("wind-guide-3-line")!;
-    expect(Number(solid.attrs["data-value"])).toBe(36);
+    expect(Number(solid.attrs["data-value"])).toBe(45);
     expect(solid.attrs["stroke-dasharray"]).toBeUndefined();
     expect(lineOf("wind-guide-4-line")).toBeUndefined();
     expect(lineOf("axis-guide-3")).toBeUndefined();

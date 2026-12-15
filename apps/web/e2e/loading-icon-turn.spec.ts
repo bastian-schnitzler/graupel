@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * The loading symbol turns on the spot (REQ-860): the refresh symbol before "Loading forecast…" in the day slider's box
- * (REQ-737) and the one in the place field while another place loads (REQ-751) turn about their own centre, the centre
+ * The loading symbol turns on the spot (REQ-860): the refresh symbol before "Loading forecast…" (in the phone's day
+ * slider box, REQ-737; on a PC and a tablet in the place row, REQ-955) and the one in the phone's place field while
+ * another place loads (REQ-751, after REQ-955's delay) turn about their own centre, the centre
  * of the circle, without wandering. On the iPhone the picture lay between pixels and Safari turned it about another
  * point than it drew it at; now the group inside the picture turns, about the view box's centre, and the picture itself
  * stands still. The test stops the animation at several phases (Web Animations API) and measures there.
@@ -121,29 +122,36 @@ function expectTurnOnTheSpot(phases: Phase[], name: string) {
   }
 }
 
-test.describe("day slider (REQ-860)", () => {
-  test("the symbol before \"Loading forecast…\" turns on the spot; size and place stay", async ({ page }) => {
+// REQ-955: at the first load the symbol stands in the phone's day slider box (REQ-737), on a PC and a tablet in the
+// place row; it turns on the spot in both.
+test.describe("first load's message (REQ-860, REQ-955)", () => {
+  test("the symbol before \"Loading forecast…\" turns on the spot; size and place stay", async ({ page, deviceClass }) => {
     holdAnswers();
     await page.goto(APP);
     const message = page.getByTestId("forecast-loading");
     await expect(message).toHaveText("Loading forecast…");
-    const icon = message.locator(".day-slider__loading-icon");
+    const phone = deviceClass === "phone";
+    const icon = message.locator(phone ? ".day-slider__loading-icon" : ".meteogram__status-icon");
     await expect(icon).toBeVisible();
     const before = (await icon.boundingBox())!;
     // 1.125 rem, right before the text and in the middle of its line.
     expect(before.width).toBeCloseTo(18, 1);
     expect(before.height).toBeCloseTo(18, 1);
-    const text = await message.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element.lastChild!);
-      const box = range.getBoundingClientRect();
-      return { x: box.x, y: box.y, height: box.height };
-    });
-    expect(before.x + before.width).toBeLessThanOrEqual(text.x);
-    expect(Math.abs(before.y + before.height / 2 - (text.y + text.height / 2))).toBeLessThan(2);
+    // Where the place row has no room for the text (an upright tablet, REQ-955) the symbol stands alone and the text
+    // only names the status; elsewhere the text follows the symbol on its line.
+    if ((await message.getAttribute("data-compact")) === null) {
+      const text = await message.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element.lastChild!);
+        const box = range.getBoundingClientRect();
+        return { x: box.x, y: box.y, height: box.height };
+      });
+      expect(before.x + before.width).toBeLessThanOrEqual(text.x);
+      expect(Math.abs(before.y + before.height / 2 - (text.y + text.height / 2))).toBeLessThan(2);
+    }
 
     const phases = await measure(icon);
-    expectTurnOnTheSpot(phases, "day-slider-loading-turn");
+    expectTurnOnTheSpot(phases, phone ? "day-slider-loading-turn" : "meteogram-status-turn");
     expect(phases[0]!.picture).toEqual({ x: before.x, y: before.y, width: before.width, height: before.height });
     // Still turning after the measurement, in the same place.
     await page.waitForTimeout(300);
@@ -153,8 +161,8 @@ test.describe("day slider (REQ-860)", () => {
   });
 });
 
-test.describe("place field (REQ-860)", () => {
-  onlyIn(["phone", "tablet"], "the turning symbol in the place field belongs to the phone's design (REQ-751, REQ-728)");
+test.describe("place field (REQ-860, REQ-955)", () => {
+  onlyIn("phone", "the turning symbol in the place field is the phone's (REQ-751); the tablet's went with REQ-955");
 
   test("the field's turning symbol turns on the spot; size and place stay", async ({ page }) => {
     const location = page.locator('[data-region="location"]');

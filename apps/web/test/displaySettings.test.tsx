@@ -39,6 +39,7 @@ import {
   type ForecastLoader,
   type StartLocationChoice,
 } from "../src/state/index.ts";
+import { failRequests, firstLoadEnded } from "./firstLoadEnded.ts";
 import { forecastFixture } from "./forecastFixture.ts";
 
 const MATTERHORN: Place = { name: "Matterhorn", lat: 45.9763, lon: 7.6586, elevation: 4478 };
@@ -114,7 +115,8 @@ describe("start place (REQ-470)", () => {
   });
 
   it("starts at a stored fixed place instead of the one of config.json", () => {
-    window.localStorage.setItem(START_LOCATION_STORAGE_KEY, JSON.stringify(INNSBRUCK));
+    // Stored with the mark of an elevation that needs no new request (REQ-952).
+    window.localStorage.setItem(START_LOCATION_STORAGE_KEY, JSON.stringify({ ...INNSBRUCK, elevationChecked: true }));
     setup({ startLocation: ORTLER });
     expect(probe()).toMatchObject({ start: INNSBRUCK, place: "Innsbruck" });
   });
@@ -176,7 +178,11 @@ describe("start place (REQ-470)", () => {
 
     fireEvent.change(select, { target: { value: select.options[4]!.value } });
     expect(startLocationChoice.read()).toEqual(INNSBRUCK);
-    expect(JSON.parse(window.localStorage.getItem(START_LOCATION_STORAGE_KEY)!)).toEqual(INNSBRUCK);
+    // Stored with the mark that its elevation needs no new request (REQ-952).
+    expect(JSON.parse(window.localStorage.getItem(START_LOCATION_STORAGE_KEY)!)).toEqual({
+      ...INNSBRUCK,
+      elevationChecked: true,
+    });
     expect(probe().start).toEqual(INNSBRUCK);
     // The place shown now stays; the choice applies at the next start.
     expect(probe().place).toBe("Ortler");
@@ -271,12 +277,15 @@ describe("day slider and days (REQ-473)", () => {
     }
   });
 
-  it("is switched off in the settings popup, which then enables the days to show (REQ-500)", () => {
+  it("is switched off in the settings popup, which then enables the days to show (REQ-500)", async () => {
+    // The day slider stands once the first load has ended (REQ-955): it fails at once here.
+    failRequests();
     render(
       <ConfigProvider config={DEFAULT_CONFIG}>
         <App />
       </ConfigProvider>,
     );
+    await firstLoadEnded();
     expect(document.querySelector('[data-region="day-slider"]')).toBeTruthy();
     const dialog = openSettings("Start");
     // The days stay in place, disabled while the slider is on, so the popup keeps its height (REQ-500).

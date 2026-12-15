@@ -90,6 +90,27 @@ describe("topRowNeeds (REQ-731, REQ-748)", () => {
     }
   });
 
+  // REQ-955: "Loading forecast…" in the place row's slot takes only free room; counted, the first load's text would send
+  // a tablet to the phone's row for good.
+  it("does not count the slot of the loading display (REQ-955)", () => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const row = (slot: number) => {
+      const bar = box("location__bar", 600, "column-gap: 8px", [
+        box("location__search", 200),
+        box("location__map", 40),
+        box("location__status-slot", slot),
+      ]);
+      const headerBar = box("header__bar", 165, "", [box("lang", 165)]);
+      return box("app__top", 800, "", [box("location", 600, "", [bar]), box("header", 165, "", [headerBar])]);
+    };
+    for (const slot of [0, 180]) {
+      const top = row(slot);
+      document.body.append(top);
+      expect(topRowNeeds(top)).toBeCloseTo(SEARCH_MIN_REM * rem + 40 + 8 + 165);
+      top.remove();
+    }
+  });
+
   it("is null while the row does not show both the place row and the header bar", () => {
     const top = box("app__top", 800, "", [box("location", 600, "", [box("location__bar", 600)])]);
     expect(topRowNeeds(top)).toBeNull();

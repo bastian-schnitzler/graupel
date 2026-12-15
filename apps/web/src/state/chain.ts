@@ -33,6 +33,18 @@ import {
 import { catalogue as bundledCatalogue, loadModelData, type ModelData } from "../services/modelData.ts";
 import type { Place } from "../config/index.ts";
 import { useLocation } from "./location.tsx";
+import {
+  applySwitchLinks,
+  chainSlots,
+  hasAlternative,
+  switchCandidates,
+  switchesFit,
+  useModelSwitch,
+  withSwitch,
+  type ChainSlot,
+  type ModelSwitch,
+  type SwitchedLink,
+} from "./modelSwitch.ts";
 import { samePlace } from "./place.ts";
 
 export type ChainMode = "auto" | "manual";
@@ -68,8 +80,51 @@ export interface ChainSelection {
    * are not in the catalogue are dropped.
    */
   setChain: (chain: readonly ChainEntry[], cloudChain?: readonly ChainEntry[] | null) => void;
-  /** Back to the auto chain of the place. */
+  /** Drops the moved boundaries: back to the auto chain of the place, with its switched models (REQ-933). */
   setAuto: () => void;
+  /**
+   * "Reset models" (REQ-959): drops every switched model (REQ-933) and every moved boundary (REQ-481) in one go, back to
+   * the place's auto chain with its cloud chain; `mode` is then `auto`.
+   */
+  reset: () => void;
+  /**
+   * Weather chain before moved boundaries (REQ-481): the auto chain with the switched models (REQ-933), each link with
+   * its slot; the auto chain itself without switches. Empty while the regions load.
+   */
+  links: readonly SwitchedLink[];
+  /** The models of `links`: what moved boundaries go back to (REQ-498). */
+  baseModels: WeatherModel[];
+  /** Switches that apply (REQ-933, REQ-935); empty with model switching off. */
+  switches: readonly ModelSwitch[];
+  /**
+   * Catalogue ids of the weather chain's models that differ from the auto chain's model of their slot (REQ-934): drawn
+   * in orange. A switched model that happens to be the auto model at this place is not among them (REQ-935).
+   */
+  switchedModels: ReadonlySet<string>;
+  /** Replaces the switches (moved boundaries are dropped); ignored with model switching off. */
+  setSwitches: (switches: readonly ModelSwitch[]) => void;
+  /**
+   * What the switch dialog of a weather chain model offers (REQ-933), found by id, else by name; null with model
+   * switching off, before the data is loaded or for a model not in the weather chain.
+   */
+  switchOptions: (model: Pick<WeatherModel, "name" | "id">) => SwitchOptions | null;
+}
+
+/** The switch dialog's content for one link of the weather chain (REQ-933). */
+export interface SwitchOptions {
+  /** Position in the weather chain. */
+  index: number;
+  slot: ChainSlot;
+  /** The model now in the link. */
+  current: WeatherModel;
+  /** The model of the auto chain in this slot ("(default)"), when the slot is in the auto chain. */
+  auto?: WeatherModel;
+  /** The models to choose from, the auto model first (`switchCandidates`). */
+  candidates: WeatherModel[];
+  /** Whether there is a model to switch to (REQ-933: else no switch button). */
+  switchable: boolean;
+  /** Puts `model` (catalogue id) into the link; the auto model's id takes the switch back. */
+  choose: (model: string) => void;
 }
 
 /**
@@ -151,6 +206,8 @@ interface ManualChain {
 }
 
 const ChainContext = createContext<ChainSelection | null>(null);
+
+const NO_SWITCHES: readonly ModelSwitch[] = [];
 
 export interface ChainProviderProps {
   /**
@@ -238,11 +295,19 @@ export function ChainProvider({ loadData = loadModelData, children }: ChainProvi
   const [data, setData] = useState<ModelData | null>(null);
   const [failed, setFailed] = useState(false);
   const [manual, setManual] = useState<ManualChain | null>(null);
+  // REQ-933: switched models by slot, for this visit only (DEC-205); they follow the place (REQ-935).
+  const switchOn = useModelSwitch();
+  const [switchState, setSwitchState] = useState<readonly ModelSwitch[]>([]);
   // REQ-481: loading a place (also the same one again) drops the moved boundaries; it starts from its auto chain.
   const [shownPlace, setShownPlace] = useState(place);
   if (shownPlace !== place) {
     setShownPlace(place);
     if (manual && isNewPlace(shownPlace, place)) setManual(null);
+  }
+  // REQ-932: switching the setting off takes the chain back to auto at once (moved boundaries held switched models).
+  if (!switchOn && switchState.length > 0) {
+    setSwitchState([]);
+    setManual(null);
   }
 
   useEffect(() => {
@@ -273,9 +338,45 @@ export function ChainProvider({ loadData = loadModelData, children }: ChainProvi
     }
   }, [resolver, place.lat, place.lon]);
 
+  // REQ-933, REQ-935: the auto chain with the switches; null when they cannot stand at this place.
+  const autoMain = resolved?.main_model_chain;
+  const switchedLinks = useMemo(() => {
+    if (!autoMain || !resolver || switchState.length === 0) return undefined;
+    const links = applySwitchLinks(autoMain, switchState, available);
+    return links && switchesFit(links, resolver, place.lat, place.lon) ? links : null;
+  }, [autoMain, resolver, switchState, available, place.lat, place.lon]);
+  // REQ-935: a switched model without data at the new place (or no longer fitting) drops every switch.
+  if (switchedLinks === null) {
+    setSwitchState([]);
+    setManual(null);
+  }
+  const links = useMemo<SwitchedLink[]>(() => {
+    if (switchedLinks) return switchedLinks;
+    const auto = autoMain ?? [];
+    const slots = chainSlots(auto);
+    return auto.map((model, index) => ({ model, slot: slots[index]!, switched: false }));
+  }, [switchedLinks, autoMain]);
+  const baseModels = useMemo(() => links.map((link) => link.model), [links]);
+  const switches = switchedLinks ? switchState : NO_SWITCHES;
+  // REQ-934: orange where the link's model is not the auto chain's model of the same slot.
+  const switchedModels = useMemo<ReadonlySet<string>>(() => {
+    const ids = new Set<string>();
+    if (!switchedLinks) return ids;
+    const auto = autoMain ?? [];
+    const autoSlots = chainSlots(auto);
+    for (const link of switchedLinks) {
+      if (!link.switched || !link.model.id) continue;
+      const at = autoSlots.findIndex(
+        (slot) => slot.category === link.slot.category && slot.rank === link.slot.rank,
+      );
+      if (auto[at]?.id !== link.model.id) ids.add(link.model.id);
+    }
+    return ids;
+  }, [switchedLinks, autoMain]);
+
   const models = useMemo(
-    () => (manual ? toChainModels(manual.main, available) : (resolved?.main_model_chain ?? [])),
-    [manual, available, resolved],
+    () => (manual ? toChainModels(manual.main, available) : baseModels),
+    [manual, available, baseModels],
   );
   const cloudModels = useMemo(() => {
     if (!manual || manual.cloud === "auto") return resolved?.cloud_model_chain ?? [];
@@ -291,11 +392,52 @@ export function ChainProvider({ loadData = loadModelData, children }: ChainProvi
     }));
   }, []);
   const setAuto = useCallback(() => setManual(null), []);
+  const reset = useCallback(() => {
+    setSwitchState(NO_SWITCHES);
+    setManual(null);
+  }, []);
+  const setSwitches = useCallback<ChainSelection["setSwitches"]>(
+    (next) => {
+      if (!switchOn) return;
+      setSwitchState([...next]);
+      // REQ-933: a switch drops the moved boundaries (REQ-481).
+      setManual(null);
+    },
+    [switchOn],
+  );
 
   const status: ChainSelection["status"] = data && resolver ? "ready" : failed || data ? "error" : "loading";
+  const switchOptions = useCallback<ChainSelection["switchOptions"]>(
+    (model) => {
+      if (!switchOn || status !== "ready" || !resolver) return null;
+      const index = links.findIndex((link) =>
+        model.id !== undefined ? link.model.id === model.id : link.model.name === model.name,
+      );
+      const link = links[index];
+      if (!link) return null;
+      const slots = chainSlots(autoMain ?? []);
+      const autoIndex = slots.findIndex(
+        (slot) => slot.category === link.slot.category && slot.rank === link.slot.rank,
+      );
+      const auto = autoIndex >= 0 ? autoMain?.[autoIndex] : undefined;
+      const candidates = switchCandidates(links, index, auto, available, resolver, place.lat, place.lon);
+      if (!candidates.some((candidate) => candidate.id === link.model.id)) candidates.push(link.model);
+      return {
+        index,
+        slot: link.slot,
+        current: link.model,
+        ...(auto ? { auto } : {}),
+        candidates,
+        switchable: hasAlternative(candidates, link.model),
+        choose: (id: string) => setSwitches(withSwitch(switches, link.slot, id, auto?.id)),
+      };
+    },
+    [switchOn, status, resolver, links, autoMain, available, place.lat, place.lon, setSwitches, switches],
+  );
   const value = useMemo<ChainSelection>(
     () => ({
-      mode: manual ? "manual" : "auto",
+      // Switched models load as a chain of their own, like moved boundaries (REQ-933).
+      mode: manual || switches.length > 0 ? "manual" : "auto",
       chain: ids(models),
       ...(cloudOff ? {} : { cloudChain: ids(cloudModels) }),
       models,
@@ -306,8 +448,33 @@ export function ChainProvider({ loadData = loadModelData, children }: ChainProvi
       data,
       setChain,
       setAuto,
+      reset,
+      links,
+      baseModels,
+      switches,
+      switchedModels,
+      setSwitches,
+      switchOptions,
     }),
-    [manual, models, cloudModels, cloudOff, resolved, status, available, data, setChain, setAuto],
+    [
+      manual,
+      models,
+      cloudModels,
+      cloudOff,
+      resolved,
+      status,
+      available,
+      data,
+      setChain,
+      setAuto,
+      reset,
+      links,
+      baseModels,
+      switches,
+      switchedModels,
+      setSwitches,
+      switchOptions,
+    ],
   );
   return createElement(ChainContext.Provider, { value }, children);
 }
@@ -329,6 +496,13 @@ const FALLBACK: ChainSelection = {
   data: null,
   setChain: () => {},
   setAuto: () => {},
+  reset: () => {},
+  links: [],
+  baseModels: [],
+  switches: [],
+  switchedModels: new Set(),
+  setSwitches: () => {},
+  switchOptions: () => null,
 };
 
 /** The chain selection; outside a `ChainProvider` an empty auto selection that never loads. */

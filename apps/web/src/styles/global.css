@@ -26,6 +26,17 @@ body {
   line-height: var(--line-height);
 }
 
+/*
+ * A phone held upright does not zoom the page (REQ-919, `data-no-page-zoom` from state/pageZoom.ts): the page pans
+ * either way, but neither a pinch nor a double tap zooms it. Every element inherits the restriction (the browser
+ * intersects touch-action with the ancestors'); what takes every touch for itself (`touch-action: none`: the map, the
+ * day slider's marker) zooms on its own as before.
+ */
+:root[data-no-page-zoom],
+:root[data-no-page-zoom] body {
+  touch-action: pan-x pan-y;
+}
+
 #root {
   min-height: 100vh;
   min-height: 100dvh;

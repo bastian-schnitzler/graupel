@@ -282,8 +282,9 @@ describe("geocoding service", () => {
     expect(`${url.origin}${url.pathname}`).toBe(GEOCODING_URL);
     expect(url.searchParams.get("name")).toBe("Inns");
     expect(url.searchParams.get("language")).toBe("de");
+    // REQ-952: the search's elevation only stands in until the elevation API answers.
     expect(results).toEqual([
-      { name: "Innsbruck", lat: 47.2627, lon: 11.3945, elevation: 574, admin1: "Tyrol", country: "Austria" },
+      { name: "Innsbruck", lat: 47.2627, lon: 11.3945, fallbackElevation: 574, admin1: "Tyrol", country: "Austria" },
       { name: "Innichen", lat: 46.7333, lon: 12.2833, admin1: "South Tyrol", country: "Italy" },
     ]);
   });
@@ -312,7 +313,7 @@ describe("geocoding service", () => {
       name: "A",
       lat: 1.5,
       lon: 2,
-      elevation: 300,
+      fallbackElevation: 300,
     });
     expect(toSuggestion({ name: "A", latitude: 1 })).toBeNull();
   });
@@ -393,14 +394,16 @@ describe("place search", () => {
     const input = type("Inns");
     expect(input.getAttribute("aria-expanded")).toBe("true");
     const options = await screen.findAllByRole("option");
+    // No elevation of the place search in the list (REQ-952).
     expect(options.map((option) => option.textContent)).toEqual([
-      "InnsbruckTyrol, Austria574 m",
+      "InnsbruckTyrol, Austria",
       "InnichenSouth Tyrol, Italy",
     ]);
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("name=Inns");
 
     fireEvent.click(options[0]!);
-    expect(currentPlace()).toEqual({ name: "Innsbruck", lat: 47.2627, lon: 11.3945, elevation: 574 });
+    // The search's elevation only stands in until the elevation API answers (REQ-952).
+    expect(currentPlace()).toEqual({ name: "Innsbruck", lat: 47.2627, lon: 11.3945, fallbackElevation: 574 });
     expect((input as HTMLInputElement).value).toBe("Innsbruck");
     expect(input.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByTestId("location-coordinates").textContent).toBe("47.2627° N · 11.3945° E");
@@ -584,7 +587,8 @@ describe("favourites (split button)", () => {
     const stored = JSON.parse(window.localStorage.getItem(FAVORITES_STORAGE_KEY) ?? "[]") as Place[];
     expect(stored.map((place) => place.name)).toEqual(["Großglockner", "Matterhorn", "Mont Blanc", "Gran Paradiso", "Ortler", "Innsbruck"]);
     expect(input).toBeTruthy();
-    const innsbruck = { name: "Innsbruck", lat: 47.2627, lon: 11.3945, elevation: 574 };
+    // The elevation API has not answered (the test's fetch never does): the search's elevation only stands in (REQ-952).
+    const innsbruck = { name: "Innsbruck", lat: 47.2627, lon: 11.3945, fallbackElevation: 574 };
     expect(JSON.parse(window.localStorage.getItem(LAST_PLACE_STORAGE_KEY)!)).toEqual(innsbruck);
     unmount();
 
@@ -676,7 +680,8 @@ describe("a map point without own name (REQ-536)", () => {
   it("keeps the coordinates below the field for a renamed map-point favourite (REQ-673)", () => {
     window.localStorage.setItem(
       FAVORITES_STORAGE_KEY,
-      JSON.stringify([{ name: "Hütte", lat: 46.9263, lon: 10.9261, elevation: 2200, mapPoint: true }]),
+      // With the mark of an elevation that needs no new request (REQ-952).
+      JSON.stringify([{ name: "Hütte", lat: 46.9263, lon: 10.9261, elevation: 2200, mapPoint: true, elevationChecked: true }]),
     );
     renderPicker();
     fireEvent.click(screen.getByRole("button", { name: "Show favourites" }));
@@ -708,7 +713,8 @@ describe("renaming a map-point favourite (REQ-489)", () => {
   const field = () => screen.getByRole("textbox", { name: "Name of the favourite" }) as HTMLInputElement;
   const combobox = () => screen.getByRole("combobox") as HTMLInputElement;
   const stored = () => JSON.parse(window.localStorage.getItem(FAVORITES_STORAGE_KEY) ?? "[]") as (Place & { mapPoint?: true })[];
-  const MATTERHORN = { name: "Matterhorn", lat: 45.9763, lon: 7.6586, elevation: 4478 };
+  // Stored with the mark of an elevation that needs no new request (REQ-952), as every favourite stored since then.
+  const MATTERHORN = { name: "Matterhorn", lat: 45.9763, lon: 7.6586, elevation: 4478, elevationChecked: true };
   // A point picked on the map has no own name and is shown by its coordinates (REQ-536).
   const POINT = { name: "", lat: 47.1718, lon: 12.6806, mapPoint: true as const };
   const PT = "47.1718° N · 12.6806° E";
@@ -1036,12 +1042,14 @@ describe("map", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(currentPlace()).toMatchObject({ name: "", lat: 46.1235, lon: 7.6543 });
     await waitFor(() => expect(currentPlace().elevation).toBe(900));
-    // Remembered for the next start, with the elevation fetched afterwards (REQ-599).
+    // Remembered for the next start, with the elevation fetched afterwards (REQ-599), marked as needing no new request
+    // (REQ-952).
     expect(JSON.parse(window.localStorage.getItem(LAST_PLACE_STORAGE_KEY)!)).toEqual({
       name: "",
       lat: 46.1235,
       lon: 7.6543,
       elevation: 900,
+      elevationChecked: true,
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Map" }));
@@ -1189,8 +1197,11 @@ describe("search in the full-screen map (REQ-641)", () => {
     expect(ok.disabled).toBe(false);
     fireEvent.click(ok);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(currentPlace()).toEqual(INNSBRUCK_PLACE);
+    // REQ-952: the search's elevation only stands in; the place gets the one of the elevation API.
+    const { elevation, ...hit } = INNSBRUCK_PLACE;
+    expect(currentPlace()).toEqual({ ...hit, fallbackElevation: elevation });
     expect((screen.getByRole("combobox") as HTMLInputElement).value).toBe("Innsbruck");
+    await waitFor(() => expect(currentPlace()).toEqual({ ...hit, elevation: 900 }));
   });
 
   it("the same hit again moves the map back after a click elsewhere", async () => {
@@ -1273,7 +1284,7 @@ describe("search in the full-screen map (REQ-641)", () => {
   });
 
   it("shows the elevation of the marked place below the search field, never its coordinates (REQ-673, REQ-732)", async () => {
-    const fetchElevation = vi.fn(async () => 2072);
+    const fetchElevation = vi.fn(async (lat: number) => (lat === INNSBRUCK_PLACE.lat ? 650 : 2072));
     renderPicker(DEFAULT_CONFIG, { services: { ...searchServices, fetchElevation } });
     const dialog = await openMap();
     await waitFor(() => expect(maps.leaflet.instances).toHaveLength(1));
@@ -1286,19 +1297,22 @@ describe("search in the full-screen map (REQ-641)", () => {
     expect(row.contains(within(tools).getByRole("combobox"))).toBe(true);
     expect(row.nextElementSibling).toBe(tools.querySelector("dl"));
 
-    // A hit brings its own elevation.
+    // REQ-952: a hit takes the way of a point on the map: "n/a" until the elevation API answers, then its value; the
+    // search's 574 m is not shown.
     fireEvent.change(within(tools).getByRole("combobox"), { target: { value: "Inns" } });
     fireEvent.click((await within(dialog).findAllByRole("option"))[0]!);
-    expect(within(tools).getByTestId("location-elevation").textContent).toBe("574 m");
+    expect(within(tools).getByTestId("location-elevation").textContent).toBe("n/a");
+    await waitFor(() => expect(within(tools).getByTestId("location-elevation").textContent).toBe("650 m"));
     expect(within(tools).queryByTestId("location-coordinates")).toBeNull();
-    expect(fetchElevation).not.toHaveBeenCalled();
+    expect(fetchElevation).toHaveBeenCalledTimes(1);
+    expect(fetchElevation).toHaveBeenLastCalledWith(47.2627, 11.3945, expect.anything());
 
     // A point clicked on the map: elevation from the elevation API, "n/a" until it comes; no coordinates below.
     act(() => maps.leaflet.instances[0]!.handlers.click!({ latlng: { lat: 46.9726, lng: 10.9828 } }));
     expect((within(tools).getByRole("combobox") as HTMLInputElement).value).toBe("46.9726° N · 10.9828° E");
     expect(within(tools).getByTestId("location-elevation").textContent).toBe("n/a");
     await waitFor(() => expect(within(tools).getByTestId("location-elevation").textContent).toBe("2,072 m"));
-    expect(fetchElevation).toHaveBeenCalledTimes(1);
+    expect(fetchElevation).toHaveBeenCalledTimes(2);
     expect(fetchElevation).toHaveBeenLastCalledWith(46.9726, 10.9828, expect.anything());
     expect(within(tools).queryByTestId("location-coordinates")).toBeNull();
 
@@ -1306,7 +1320,7 @@ describe("search in the full-screen map (REQ-641)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(currentPlace().elevation).toBe(2072));
-    expect(fetchElevation).toHaveBeenCalledTimes(1);
+    expect(fetchElevation).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("location-elevation").textContent).toBe("2,072 m");
     expect(screen.queryByTestId("location-coordinates")).toBeNull();
   });
@@ -1399,11 +1413,12 @@ describe("Maptoolkit style helpers", () => {
   it("turns label features into places", () => {
     const feature = (sourceLayer: string, properties: Record<string, unknown>) =>
       ({ sourceLayer, properties, geometry: { type: "Point", coordinates: [11.39, 47.26] } }) as unknown as MapGeoJSONFeature;
+    // The map data's elevation only stands in until the elevation API answers (REQ-952).
     expect(featurePlace(feature("poi_label", { name: "Patscherkofel", ele: "2246 m" }))).toEqual({
       name: "Patscherkofel",
       lat: 47.26,
       lon: 11.39,
-      elevation: 2246,
+      fallbackElevation: 2246,
     });
     expect(featurePlace(feature("poi_label", { name: "Shop", type: "shop" }))).toBeNull();
     expect(featurePlace(feature("road_label", { name: "Road" }))).toBeNull();

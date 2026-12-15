@@ -36,6 +36,10 @@ const MATTERHORN: Place = { name: "Matterhorn", lat: 45.9763, lon: 7.6586, eleva
 const INNSBRUCK: Place = { name: "Innsbruck", lat: 47.2627, lon: 11.3945, elevation: 574 };
 const ORTLER: Place = { name: "Ortler", lat: 46.5086, lon: 10.5447, elevation: 3905 };
 const LIENZ: Place = { name: "Lienz", lat: 46.8289, lon: 12.7696, elevation: 673 };
+/** A place as stored since REQ-952: its elevation marked as needing no new request. */
+const stored = (place: Place) => ({ ...place, elevationChecked: true });
+/** A hit of the place search (REQ-952): its elevation only stands in until the elevation API answers. */
+const hit = ({ elevation, ...place }: Place) => ({ ...place, fallbackElevation: elevation });
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -161,7 +165,7 @@ describe("start place that applies (REQ-599)", () => {
   });
 
   it("opens the place shown last at the next start, with or without the stored choice 'last'", () => {
-    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(INNSBRUCK));
+    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(stored(INNSBRUCK)));
     const first = start({ startLocation: ORTLER });
     expect(probe().place).toEqual(INNSBRUCK);
     first.unmount();
@@ -209,7 +213,7 @@ describe("start place that applies (REQ-599)", () => {
 
   it("keeps an existing GPS choice: the remembered place does not apply", async () => {
     const getCurrentPosition = stubGeolocation(false);
-    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(INNSBRUCK));
+    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(stored(INNSBRUCK)));
     startLocationChoice.set("gps");
     start({ startLocation: ORTLER, favorites: { enabled: true, presets: [MATTERHORN] } });
     expect(probe()).toEqual({ choice: "gps", place: MATTERHORN });
@@ -220,8 +224,8 @@ describe("start place that applies (REQ-599)", () => {
   });
 
   it("keeps an existing fixed-place choice: the remembered place does not apply", () => {
-    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(INNSBRUCK));
-    window.localStorage.setItem(START_LOCATION_STORAGE_KEY, JSON.stringify(MATTERHORN));
+    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(stored(INNSBRUCK)));
+    window.localStorage.setItem(START_LOCATION_STORAGE_KEY, JSON.stringify(stored(MATTERHORN)));
     start({ startLocation: ORTLER });
     expect(probe()).toEqual({ choice: MATTERHORN, place: MATTERHORN });
     expect(startSelect().selectedOptions[0]!.textContent).toBe("Matterhorn");
@@ -253,19 +257,23 @@ describe("remembering the place shown (REQ-599)", () => {
     // Search.
     fireEvent.change(screen.getByRole("combobox", { name: "Search for a place" }), { target: { value: "Inns" } });
     fireEvent.click(await screen.findByRole("option", { name: /Innsbruck/ }));
-    expect(probe().place).toEqual(INNSBRUCK);
-    expect(remembered()).toEqual(INNSBRUCK);
+    expect(probe().place).toEqual(hit(INNSBRUCK));
+    expect(remembered()).toEqual(hit(INNSBRUCK));
+    // With the elevation of the elevation API, marked as needing no new request (REQ-952).
+    await waitFor(() => expect(remembered()).toEqual(stored({ ...INNSBRUCK, elevation: 2000 })));
 
     // Favourite.
     fireEvent.click(screen.getByRole("button", { name: "Show favourites" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Lienz" }));
-    expect(remembered()).toEqual(LIENZ);
+    expect(remembered()).toEqual(stored(LIENZ));
 
     // GPS button; the elevation fetched afterwards is remembered too.
     fireEvent.click(screen.getByRole("button", { name: "Current location" }));
     act(() => answer!({ coords: { latitude: 46.5, longitude: 11.25 } } as GeolocationPosition));
     expect(remembered()).toMatchObject({ name: "My location", lat: 46.5, lon: 11.25 });
-    await waitFor(() => expect(remembered()).toEqual({ name: "My location", lat: 46.5, lon: 11.25, elevation: 2000 }));
+    await waitFor(() =>
+      expect(remembered()).toEqual(stored({ name: "My location", lat: 46.5, lon: 11.25, elevation: 2000 })),
+    );
     // The fixed-place choice stays.
     expect(startLocationChoice.read()).toEqual(MATTERHORN);
   });
@@ -319,7 +327,7 @@ describe("export and import of 'last' (REQ-599)", () => {
 
   it("exports the choice 'last' without the remembered place and imports it back", async () => {
     const exported = captureDownload();
-    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(INNSBRUCK));
+    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(stored(INNSBRUCK)));
     start({ startLocation: ORTLER });
     const select = startSelect();
     fireEvent.change(select, { target: { value: "last" } });
@@ -335,7 +343,7 @@ describe("export and import of 'last' (REQ-599)", () => {
     await waitFor(() => expect(startLocationChoice.read()).toBe("last"));
     expect(select.value).toBe("last");
     // Importing leaves the remembered place and the place shown alone.
-    expect(remembered()).toEqual(INNSBRUCK);
+    expect(remembered()).toEqual(stored(INNSBRUCK));
     expect(probe().place).toEqual(INNSBRUCK);
   });
 

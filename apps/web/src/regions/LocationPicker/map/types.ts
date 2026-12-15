@@ -45,3 +45,11 @@ export function defaultMapZoom(baseZoom: number, elevation?: number | null): num
     baseZoom + (elevation != null && Number.isFinite(elevation) && elevation > 1000 ? HIGH_ELEVATION_ZOOM_DELTA : 0)
   );
 }
+
+/**
+ * The elevation that sets a place's zoom (`defaultMapZoom`): its own, else the stand-in of a hit of the place search
+ * while its elevation is still asked for (REQ-952), so a hit opens as close as before.
+ */
+export function zoomElevation(place: Pick<Place, "elevation" | "fallbackElevation">): number | undefined {
+  return place.elevation ?? place.fallbackElevation;
+}

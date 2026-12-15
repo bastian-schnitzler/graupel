@@ -8,7 +8,10 @@ import { createMeteogram } from "../src/interaction/controller";
 import { BUILTIN_LAYOUTS } from "../src/layouts/builtin";
 import { POWER_DEFAULT_LAYOUT_ID } from "../src/layouts/resolution";
 import { meteogramToPng, renderMeteogramPng } from "../src/png/index";
+import { LINE_JOIN } from "../src/render/chartArea";
 import { normalInput, powerInput, powerOptions } from "./fixtures/meteogramFixtures";
+import { STORMS, thunderstormInput, thunderstormOptions } from "./fixtures/thunderstorm";
+import { zigzagInput, zigzagOptions } from "./fixtures/zigzag";
 import {
   buildExportSvg,
   exportLabelFontPx,
@@ -379,6 +382,71 @@ describe("meteogramToPng", () => {
     expect(live.querySelectorAll('[data-testid="model-header-label"]').length).toBeGreaterThan(0);
     expect(meteogram.element.querySelectorAll(":scope > svg")).toHaveLength(1);
     meteogram.destroy();
+  });
+
+  it("keeps the line join of the lines in the picture (REQ-916)", async () => {
+    const { sources } = fakeCanvas();
+    measureSvgs(800, 400);
+    const host = document.body.appendChild(document.createElement("div"));
+    const meteogram = createMeteogram(host, zigzagInput, zigzagOptions);
+    const linesOf = (root: ParentNode) =>
+      [...root.querySelectorAll('g.panel path[fill="none"]')].filter(
+        (path) => (path.getAttribute("stroke") ?? "none") !== "none",
+      );
+    const live = linesOf(host.querySelector("svg")!);
+    expect(live.length).toBeGreaterThan(10);
+
+    await meteogramToPng(meteogram, { scale: 1 });
+    const markup = decodeURIComponent(sources[0]!.split(",")[1]!);
+    // As HTML: jsdom's serializer writes the root's xmlns twice, which an XML parser rejects.
+    const picture = linesOf(new DOMParser().parseFromString(markup, "text/html"));
+    expect(picture.length).toBe(live.length);
+    expect(new Set(picture.map((path) => path.getAttribute("data-testid")))).toEqual(
+      new Set(live.map((path) => path.getAttribute("data-testid"))),
+    );
+    // jsdom's computed styles ignore presentation attributes, so the inlined style is checked in Chromium
+    // (e2e/lineJoin.spec.ts); the attribute travels with the picture.
+    for (const path of picture) expect(path.getAttribute("stroke-linejoin")).toBe(LINE_JOIN);
+    meteogram.destroy();
+  });
+
+  it("draws the thunderstorm symbols of the chart in the picture, without the hail cloud (REQ-924)", async () => {
+    const { sources } = fakeCanvas();
+    measureSvgs(800, 400);
+    const host = document.body.appendChild(document.createElement("div"));
+    const meteogram = createMeteogram(host, thunderstormInput, thunderstormOptions);
+    const symbolsOf = (root: ParentNode) =>
+      [...root.querySelectorAll('[data-testid="thunderstorm-icon"]')].map((icon) => ({
+        code: icon.getAttribute("data-weather-code"),
+        symbol: icon.getAttribute("data-thunderstorm-symbol"),
+        glyphs: [...icon.querySelectorAll("svg")].map((glyph) => glyph.getAttribute("class")),
+      }));
+    const live = symbolsOf(host.querySelector("svg")!);
+    expect(live.map(({ symbol }) => symbol)).toEqual(STORMS.map((storm) => storm.symbol));
+
+    await meteogramToPng(meteogram, { scale: 1 });
+    const markup = decodeURIComponent(sources[0]!.split(",")[1]!);
+    // As HTML: jsdom's serializer writes the root's xmlns twice, which an XML parser rejects.
+    const picture = symbolsOf(new DOMParser().parseFromString(markup, "text/html"));
+    expect(picture).toEqual(live);
+    expect(picture.map(({ code, symbol }) => [Number(code), symbol])).toEqual(
+      STORMS.map((storm) => [storm.code, storm.symbol]),
+    );
+    for (const { symbol, glyphs } of picture) {
+      expect(glyphs).toEqual([symbol === "bolt" ? "lucide lucide-zap" : "lucide lucide-cloud-lightning"]);
+    }
+    expect(markup).not.toContain("cloud-hail");
+    meteogram.destroy();
+  });
+
+  it("inlines the computed line join of a path (REQ-916)", () => {
+    const svg = makeChartSvg(false);
+    const path = svg.appendChild(document.createElementNS(SVG_NS, "path"));
+    path.setAttribute("d", "M 0 0 L 10 40 L 20 0");
+    path.style.strokeLinejoin = "bevel";
+    const clone = buildExportSvg(svg, 1200, 540, null);
+    expect((clone.querySelector("path") as SVGPathElement).style.getPropertyValue("stroke-linejoin")).toBe("bevel");
+    svg.remove();
   });
 
   it("rejects without a chart", async () => {

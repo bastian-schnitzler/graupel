@@ -1,0 +1,13 @@
+/* SPDX-FileCopyrightText: 2026 Bastian Schnitzler */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The avalanche report button (REQ-922): a link that looks like the buttons beside it. */
+.avalanche-link {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+/* While the lookup runs: there, but not clickable. */
+.avalanche-link--loading {
+  cursor: default;
+  opacity: 0.6;
+}

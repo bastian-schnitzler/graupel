@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 export {
+  AVALANCHE_PATH,
+  AvalancheIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -14,9 +16,11 @@ export {
   MenuIcon,
   PlusIcon,
   RefreshIcon,
+  ResetIcon,
   SaveImageIcon,
   SettingsIcon,
   ShareIcon,
+  SwapIcon,
   TrashIcon,
   UploadIcon,
 } from "./icons.tsx";

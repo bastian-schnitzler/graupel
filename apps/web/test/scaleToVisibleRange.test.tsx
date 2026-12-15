@@ -84,10 +84,13 @@ function axisTops(root: ParentNode) {
   return { precip: top("precip", "mm"), wind: top("wind", "km/h") };
 }
 
-/** Axes over the whole forecast, storm included. */
-const WHOLE = { precip: "10 mm", wind: "75 km/h" };
-/** Axes of a calm day. */
-const CALM = { precip: "2 mm", wind: "15 km/h" };
+/**
+ * Axes over the whole forecast, storm included. Since REQ-950 (REQ-949 in the library) the wind maximum lies at the
+ * top edge of the area, the smallest step that keeps the gusts below the arrows: 100 km/h for gusts of 70 km/h.
+ */
+const WHOLE = { precip: "10 mm", wind: "100 km/h" };
+/** Axes of a calm day (gusts 12 km/h: 20 km/h, REQ-950). */
+const CALM = { precip: "2 mm", wind: "20 km/h" };
 
 /** Header (with the settings popup), day slider and meteogram of the stormy forecast, as on the page. */
 async function renderPage() {

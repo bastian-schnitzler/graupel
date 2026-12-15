@@ -107,6 +107,10 @@ describe("static layer", () => {
     expect(byTestId(layer, "thunderstorm-icon").map((node) => node.attrs["data-weather-code"])).toEqual([
       95, 96, 99,
     ]);
+    // REQ-924: rain falls in the slot of 95, not in those of 96 and 99; the fixture has no cloud cover.
+    expect(byTestId(layer, "thunderstorm-icon").map((node) => node.attrs["data-thunderstorm-symbol"])).toEqual([
+      "cloud", "bolt", "bolt",
+    ]);
     expect(byTestId(layer, "terrain-mask-label").map(textContent)).toEqual(["1200 m"]);
   });
 

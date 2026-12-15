@@ -7,6 +7,7 @@ import { ConfigProvider, DEFAULT_CONFIG } from "../src/config/index.ts";
 import { Header } from "../src/regions/Header/index.ts";
 import { LocationPicker } from "../src/regions/LocationPicker/index.ts";
 import { resetModelChainView, setModelChainVisible } from "../src/state/index.ts";
+import { failRequests, firstLoadEnded } from "./firstLoadEnded.ts";
 import {
   I18nProvider,
   LANGUAGES,
@@ -268,11 +269,15 @@ describe("App", () => {
   // info) are tested in header.test.tsx, the location picker in location.test.tsx.
   const visibleKeys = Object.keys(MESSAGES.en).filter((key) => /^(app|region)\./.test(key)) as MessageKey[];
 
-  it.each(LANGUAGES)("shows every page text in %s", (language) => {
+  it.each(LANGUAGES)("shows every page text in %s", async (language) => {
     storeLanguage(language);
     // With the model chain switched on; switched off it has no card (REQ-471).
     setModelChainVisible(true);
+    // Day slider and meteogram stand once the first load has ended (REQ-955): it fails at once here.
+    failRequests();
     const { container } = render(<App />);
+    await firstLoadEnded();
+    vi.unstubAllGlobals();
     const shown = [...container.querySelectorAll("h1, h2, .region__placeholder, section[aria-label]")].map((el) =>
       el.matches("section[aria-label]") ? el.getAttribute("aria-label") : el.textContent,
     );

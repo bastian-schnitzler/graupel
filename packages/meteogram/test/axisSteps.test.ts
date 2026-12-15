@@ -79,10 +79,16 @@ describe("wind axis (REQ-590)", () => {
 
   it("needs a larger step when the arrows are drawn larger", () => {
     const windArea = geometryOf().areas.find((area) => area.area.series.some((s) => s.style === "arrows"))!;
-    const small = computeAreaScales(windArea, lookup(40, null), { windIconScaleY: 1 }).left!;
-    const large = computeAreaScales(windArea, lookup(40, null), { windIconScaleY: 3 }).left!;
-    expect(small.max).toBe(40);
-    expect(large.max).toBe(50);
+    // REQ-949: the axis spans the whole area; the share below the arrows decides the step.
+    const height = windArea.bottom - windArea.top;
+    const clearance = getAxisPreset("wind_speed").arrowClearance!;
+    const stepFor = (value: number, scale: number) =>
+      axisStepAtLeast(value / ((height - clearance(scale)) / height), WIND_AXIS_STEPS);
+    const small = computeAreaScales(windArea, lookup(30, null), { windIconScaleY: 1 }).left!;
+    const large = computeAreaScales(windArea, lookup(30, null), { windIconScaleY: 3 }).left!;
+    expect(small.max).toBe(stepFor(30, 1));
+    expect(large.max).toBe(stepFor(30, 3));
+    expect(large.max).toBeGreaterThan(small.max);
   });
 });
 

@@ -193,7 +193,7 @@ export function tabletDaysOnScreen(chartWidth: number | null): number {
  * height, text, lines and symbols whatever the selection and however many days are loaded; fewer days only make it
  * narrower, and with fewer than 4.5 days it fills the screen's width with wider days. The chart starts at the left
  * edge, so the first selected day is fully in view (with all days yesterday); MeteogramPanel scrolls back there for a
- * new chart or time range. A tablet shows `daysOnScreen` days on its screen, with the phone's scale on its wider
+ * new selection, while a new place keeps the time at the left edge (REQ-960). A tablet shows `daysOnScreen` days on its screen, with the phone's scale on its wider
  * screen (`tabletDaysOnScreen`, REQ-742, REQ-744).
  */
 export function portraitChart(
@@ -205,6 +205,34 @@ export function portraitChart(
     widthFactor,
     viewBoxWidth: (METEOGRAM_VIEWBOX_WIDTH * widthFactor * daysOnScreen) / PORTRAIT_REFERENCE_DAYS,
   };
+}
+
+/**
+ * Time (epoch ms) at the left edge of the sideways scrolling chart (REQ-960): its time range `range` drawn edge to edge
+ * over `chartWidth` CSS px (NARROW_CHART_OPTIONS, no room beside the plot), scrolled by `scrollLeft` px.
+ */
+export function leftEdgeTime(range: { start: number; end: number }, scrollLeft: number, chartWidth: number): number {
+  if (!(chartWidth > 0)) return range.start;
+  return range.start + (Math.max(0, scrollLeft) / chartWidth) * (range.end - range.start);
+}
+
+/**
+ * Where the sideways scrolling chart stands (`scrollLeft`, CSS px) with the time `time` at its left edge (REQ-960):
+ * after a change of place the chart shows the same days, whatever its new time range `range` (another time zone,
+ * another start of the data), drawn `chartWidth` px wide in a view `viewWidth` px wide. A time before or after the
+ * range, or too late to stand at the left edge, puts the chart at its nearest edge.
+ */
+export function scrollLeftForTime(
+  time: number,
+  range: { start: number; end: number },
+  chartWidth: number,
+  viewWidth: number,
+): number {
+  const span = range.end - range.start;
+  const max = Math.max(0, chartWidth - viewWidth);
+  if (!(span > 0) || !(chartWidth > 0) || !Number.isFinite(time)) return 0;
+  const left = ((time - range.start) / span) * chartWidth;
+  return Math.min(max, Math.max(0, left));
 }
 
 /**

@@ -19,6 +19,10 @@
  * REQ-861: a load always ends, at the latest after `LOAD_TIMEOUT_MS`, with a `ForecastTimeoutError`; a 429 of
  * Open-Meteo ends it within `OVERLOAD_GRACE_MS` with that answer, so the error card and "Try again" come at the same
  * place instead of a loading message that only a new place ends.
+ *
+ * REQ-955: every load signs on at the page's loading indicator (`loadingIndicator.tsx`) with its event and off when it
+ * has ended or was aborted: a first load without a forecast and a reload as `first`, another place's as `place`, any
+ * other (another chain, a switched model, a moved boundary that needs new data) as `chain`.
  */
 import {
   ApiError,
@@ -49,8 +53,15 @@ import { loadModelData } from "../services/modelData.ts";
 import { createResponseMemory, type ResponseMemoryOptions } from "../services/responseMemory.ts";
 import { useChainSelection } from "./chain.ts";
 import { ForecastTimeoutError } from "./forecastFailure.ts";
+import {
+  LoadingIndicatorProvider,
+  createLoadingIndicator,
+  useLoadingIndicatorStore,
+  type LoadingEvent,
+} from "./loadingIndicator.tsx";
 import { useLocation } from "./location.tsx";
 import { placeKey } from "./place.ts";
+import { noteWeatherRequest } from "./weatherRequests.ts";
 
 /**
  * Time limit of one load of the forecast (REQ-861), from its start to its result: past it the page stops waiting and
@@ -109,8 +120,8 @@ export interface ForecastState {
   /** Whether the load that `reload` started still runs (REQ-637); `status` is `loading` meanwhile. */
   refreshing?: boolean;
   /**
-   * Whether another place's forecast loads while `result` is still the previous place's (REQ-751): on a phone and a
-   * tablet the place field says so instead of a message over the meteogram. Not at the first load, which has no result.
+   * Whether another place's forecast loads while `result` is still the previous place's (REQ-751). Not at the first
+   * load, which has no result. What the page shows meanwhile comes from the loading indicator (REQ-955).
    */
   placeChanging?: boolean;
   /**
@@ -174,8 +185,12 @@ export function createForecastLoader(options: ForecastLoaderOptions = {}): Forec
   // Loads running, told of a 429 answer (REQ-861). The page aborts a load before it starts the next one, so this is
   // mostly one; Open-Meteo's limits hold for every load of the page alike.
   const running = new Set<(error: ApiError) => void>();
+  // The place of the running load (`placeKey`): the avalanche report waits for its first request (REQ-921).
+  let requestPoint: string | null = null;
   const bypass: FetchLike = async (input, init) => {
-    const response = await network(input, refreshing > 0 ? { ...init, cache: "reload" } : init);
+    const pending = network(input, refreshing > 0 ? { ...init, cache: "reload" } : init);
+    if (requestPoint) noteWeatherRequest(requestPoint);
+    const response = await pending;
     if (response.status === 429 && input.startsWith(DEFAULT_FORECAST_URL) && running.size) {
       const error = await overloadError(input, response);
       for (const overloaded of running) overloaded(error);
@@ -194,6 +209,7 @@ export function createForecastLoader(options: ForecastLoaderOptions = {}): Forec
       void results.clear?.();
     }
     point = next;
+    requestPoint = placeKey({ lat: latitude, lon: longitude });
     // The load's own signal: aborted with the page's, or after a 429 and `OVERLOAD_GRACE_MS` (REQ-861).
     const controller = new AbortController();
     const outer = request.signal;
@@ -333,6 +349,17 @@ export function ForecastProvider({ loader = pageLoader, children }: ForecastProv
   const [preview, setPreviewState] = useState<PointPreview | null>(null);
   // While a preview load runs, a newer preview waits for it (the latest one only), so a fast drag still shows steps.
   const [gate] = useState(() => createPreviewGate(setPreviewState));
+  // REQ-955: the page's loading indicator, or one of its own where none is around (tests of single regions).
+  const outerIndicator = useLoadingIndicatorStore();
+  const [ownIndicator] = useState(() => (outerIndicator ? null : createLoadingIndicator()));
+  const indicator = outerIndicator ?? ownIndicator;
+  const latestIndicator = useRef(indicator);
+  // The outcome of the last load, which tells the event of the next one (REQ-955).
+  const latestSettled = useRef(settled);
+  useLayoutEffect(() => {
+    latestIndicator.current = indicator;
+    latestSettled.current = settled;
+  });
 
   // Name and elevation do not change the download (the elevation arrives later for some places): only the point does.
   const latestPlace = useRef(place);
@@ -390,11 +417,17 @@ export function ForecastProvider({ loader = pageLoader, children }: ForecastProv
       handledReloads.current = reload;
       request.refresh = true;
     }
+    // REQ-955: the load signs on at the loading indicator with its event, and off when it has ended.
+    const last = latestSettled.current;
+    const event: LoadingEvent =
+      request.refresh || !last?.result ? "first" : last.point !== loadPoint ? "place" : "chain";
+    const endLoading = latestIndicator.current?.begin(event) ?? (() => {});
     // A preview load lets the next preview wait; when it ends, the latest waiting one goes on.
     const isPreview = latestPreviewing.current;
     let busy = isPreview;
     if (busy) gate.begin();
     const done = () => {
+      endLoading();
       if (!busy) return;
       busy = false;
       gate.end();
@@ -456,7 +489,8 @@ export function ForecastProvider({ loader = pageLoader, children }: ForecastProv
       ? { status: "loading", result: settled.result, fetchedAt: settled.now, ...base }
       : { status: "loading", ...base };
   }, [key, settled, reload, refreshing, placeChanging, gate, previewing, previewingCloud, point]);
-  return createElement(ForecastContext.Provider, { value }, children);
+  const provided = createElement(ForecastContext.Provider, { value }, children);
+  return ownIndicator ? createElement(LoadingIndicatorProvider, { store: ownIndicator }, provided) : provided;
 }
 
 const FALLBACK: ForecastState = { status: "idle", reload: () => {}, setPreview: () => {} };

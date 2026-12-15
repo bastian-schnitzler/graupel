@@ -79,22 +79,23 @@ describe("option scaleToVisibleRange (REQ-655)", () => {
 
   it("zoomed into a calm part gives smaller precipitation and wind axes (default on)", () => {
     const whole = chart();
-    expect([whole.precipitation.max, whole.wind.max]).toEqual([5, 40]);
+    // REQ-949: the wind axis reaches the top edge, the step above the curves' height under the arrows.
+    expect([whole.precipitation.max, whole.wind.max]).toEqual([5, 50]);
     const zoomed = chart({ visibleRange: CALM });
     expect(zoomed.scene.axisRange).toEqual(CALM);
     expect(zoomed.precipitation.max).toBe(2);
-    expect(zoomed.wind.max).toBe(30);
-    expect(chart({ visibleRange: CALM, scaleToVisibleRange: true }).wind.max).toBe(30);
+    expect(zoomed.wind.max).toBe(40);
+    expect(chart({ visibleRange: CALM, scaleToVisibleRange: true }).wind.max).toBe(40);
     expect(labels({ visibleRange: CALM }, "precip", "axis-max")).toEqual(["2 mm"]);
-    expect(labels({ visibleRange: CALM }, "wind", "axis-max")).toEqual(["30 km/h"]);
+    expect(labels({ visibleRange: CALM }, "wind", "axis-max")).toEqual(["40 km/h"]);
   });
 
-  it("moves the guide line of the wind area along: 15 km/h at a 30 km/h axis", () => {
-    expect(labels({}, "wind", "axis-mid")).toEqual(["20 km/h"]);
-    expect(labels({ visibleRange: CALM }, "wind", "axis-mid")).toEqual(["15 km/h"]);
+  it("moves the guide line of the wind area along: 20 km/h at a 40 km/h axis", () => {
+    expect(labels({}, "wind", "axis-mid")).toEqual(["25 km/h"]);
+    expect(labels({ visibleRange: CALM }, "wind", "axis-mid")).toEqual(["20 km/h"]);
     const layer = renderStaticLayer(createMeteogramScene(powerInput, { ...powerOptions, visibleRange: CALM }));
     const line = findAll(layer, (node) => node.attrs["data-testid"] === "wind-mid-line")[0]!;
-    expect(Number(line.attrs["data-value"])).toBe(15);
+    expect(Number(line.attrs["data-value"])).toBe(20);
   });
 
   it("keeps the axes over all data when switched off", () => {
@@ -102,7 +103,7 @@ describe("option scaleToVisibleRange (REQ-655)", () => {
     const off = chart({ visibleRange: CALM, scaleToVisibleRange: false });
     expect(off.scene.axisRange).toBeNull();
     expect([off.precipitation.max, off.wind.max]).toEqual([whole.precipitation.max, whole.wind.max]);
-    expect(labels({ visibleRange: CALM, scaleToVisibleRange: false }, "wind", "axis-mid")).toEqual(["20 km/h"]);
+    expect(labels({ visibleRange: CALM, scaleToVisibleRange: false }, "wind", "axis-mid")).toEqual(["25 km/h"]);
   });
 
   it("changes nothing while everything is visible", () => {
@@ -168,7 +169,7 @@ describe("option scaleToVisibleRange (REQ-655)", () => {
           : area,
       ),
     };
-    expect(chart({ layout: left, visibleRange: CALM }).wind.max).toBe(30);
+    expect(chart({ layout: left, visibleRange: CALM }).wind.max).toBe(40);
   });
 
   it("counts the hour at each edge of the visible range", () => {
@@ -187,15 +188,15 @@ describe("option scaleToVisibleRange (REQ-655)", () => {
       { hour: 30, variable: "precipitation", value: 12 },
     ]);
     const zoomed = chart({ visibleRange: CALM }, inside);
-    expect([zoomed.precipitation.max, zoomed.wind.max]).toEqual([15, 100]);
+    expect([zoomed.precipitation.max, zoomed.wind.max]).toEqual([15, 150]);
     const outside = withModelPoints([
       { hour: 60, variable: "wind_gusts", value: 90 },
       { hour: 60, variable: "precipitation", value: 12 },
     ]);
     const calm = chart({ visibleRange: CALM }, outside);
-    expect([calm.precipitation.max, calm.wind.max]).toEqual([2, 30]);
+    expect([calm.precipitation.max, calm.wind.max]).toEqual([2, 40]);
     // Unzoomed the axes span them.
-    expect([chart({}, outside).precipitation.max, chart({}, outside).wind.max]).toEqual([15, 100]);
+    expect([chart({}, outside).precipitation.max, chart({}, outside).wind.max]).toEqual([15, 150]);
   });
 
   it("counts a model's values only up to an hour beyond the edges, not those of a model that ends earlier", () => {
@@ -204,12 +205,12 @@ describe("option scaleToVisibleRange (REQ-655)", () => {
     const late = hours(50, 72);
     expect(chart({ visibleRange: late }, ended).wind.max).toBe(chart({ visibleRange: late }).wind.max);
     // Within the hour before the start they do.
-    expect(chart({ visibleRange: hours(47.5, 72) }, ended).wind.max).toBe(100);
-    expect(chart({ visibleRange: hours(48, 72) }, ended).wind.max).toBeLessThan(100);
+    expect(chart({ visibleRange: hours(47.5, 72) }, ended).wind.max).toBe(150);
+    expect(chart({ visibleRange: hours(48, 72) }, ended).wind.max).toBeLessThan(150);
     // Likewise after the end.
     const later = withModelPoints([{ hour: 37, variable: "wind_gusts", value: 90 }]);
-    expect(chart({ visibleRange: hours(24, 36.5) }, later).wind.max).toBe(100);
-    expect(chart({ visibleRange: CALM }, later).wind.max).toBe(30);
+    expect(chart({ visibleRange: hours(24, 36.5) }, later).wind.max).toBe(150);
+    expect(chart({ visibleRange: CALM }, later).wind.max).toBe(40);
   });
 
   it("keeps the wind curves below the arrows on the smaller axis", () => {
@@ -258,8 +259,8 @@ describe("axisRangeFrom: axes held while the range moves (DEC-061)", () => {
     // Panned from the calm part into the first shower: the axes stay those of the calm part.
     const panned = chart({ visibleRange: hours(8, 20), axisRangeFrom: CALM });
     expect(panned.scene.axisRange).toEqual(CALM);
-    expect([panned.precipitation.max, panned.wind.max]).toEqual([2, 30]);
-    expect(labels({ visibleRange: hours(8, 20), axisRangeFrom: CALM }, "wind", "axis-mid")).toEqual(["15 km/h"]);
+    expect([panned.precipitation.max, panned.wind.max]).toEqual([2, 40]);
+    expect(labels({ visibleRange: hours(8, 20), axisRangeFrom: CALM }, "wind", "axis-mid")).toEqual(["20 km/h"]);
     // Released: the visible range decides again.
     const released = chart({ visibleRange: hours(8, 20) });
     expect(released.scene.axisRange).toEqual(hours(8, 20));
@@ -273,6 +274,6 @@ describe("axisRangeFrom: axes held while the range moves (DEC-061)", () => {
     expect(chart({ visibleRange: hours(30, 50), axisRangeFrom: hours(-5, 36) }).scene.axisRange).toEqual(hours(0, 36));
     const off = chart({ visibleRange: hours(8, 20), axisRangeFrom: CALM, scaleToVisibleRange: false });
     expect(off.scene.axisRange).toBeNull();
-    expect([off.precipitation.max, off.wind.max]).toEqual([5, 40]);
+    expect([off.precipitation.max, off.wind.max]).toEqual([5, 50]);
   });
 });

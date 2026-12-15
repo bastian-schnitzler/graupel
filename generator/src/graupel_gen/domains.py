@@ -15,7 +15,9 @@ of longitude and returns along the pole (`close_ring`).
 
 1. Grid: `meta.json` `crs_wkt` names the grid CRS and its corner points
    (`BBOX`). Every grid is a rectangle in its own coordinates, so the
-   domain is that rectangle projected back to lon/lat.
+   domain is that rectangle projected back to lon/lat. ICON on its native
+   grid names no `BBOX`; its `grid_meta_path` in models.yaml points to the
+   regular grid of the same model instead (REQ-769).
 2. Verify: the forecast API answers `No data is available for this
    location` outside a domain (all-null values inside one are not
    "outside"). Probes 0.3° (geographic and rotated grids) or 30 km
@@ -198,9 +200,11 @@ class Grid:
     """Grid rectangle in its own coordinates plus the transform to lon/lat."""
 
     def __init__(self, wkt: str):
-        lat0, lon0, lat1, lon1 = map(
-            float, re.findall(r"BBOX\[([^\]]*)\]", wkt)[0].split(",")
-        )
+        boxes = re.findall(r"BBOX\[([^\]]*)\]", wkt)
+        if not boxes:
+            # ICON on its native grid (REQ-769): models.yaml grid_meta_path.
+            raise DomainError("grid metadata names no BBOX")
+        lat0, lon0, lat1, lon1 = map(float, boxes[0].split(","))
         ps = proj_string(wkt)
         self.geographic = ps is None
         self.metric = ps is not None and "ob_tran" not in ps
@@ -294,7 +298,10 @@ def close_polar_polygon(
     """A stored polygon closed over a pole again with `close_ring`.
 
     The boundary is the polygon without its pole vertices, starting right
-    after them. Polygons without pole vertices come back unchanged.
+    after them. It starts west of Greenwich (wrapped longitude in [-180, 0)),
+    so the ring's 360° of longitude are centred in [-180, 180] like the
+    domain viewer draws it (`normalizeRing`); the rotated RDPS grid starts
+    east of it (REQ-929). Polygons without pole vertices come back unchanged.
     """
     pts = [(float(x), float(y)) for x, y in polygon]
     if len(pts) > 1 and pts[0] == pts[-1]:
@@ -309,6 +316,15 @@ def close_polar_polygon(
         for k in range(n)
         if not poles[(start + 1 + k) % n]
     ]
+    if _wrap(boundary[0][0]) >= 0:
+        # Drop the copy of the first vertex one turn on, then start at the
+        # first vertex west of Greenwich.
+        if len(boundary) > 1 and boundary[-1][1] == boundary[0][1]:
+            if abs(_wrap(boundary[-1][0] - boundary[0][0])) < 1e-9:
+                boundary.pop()
+        west = [i for i, (x, _) in enumerate(boundary) if _wrap(x) < 0]
+        if west:
+            boundary = boundary[west[0] :] + boundary[: west[0]]
     ring = close_ring([p[0] for p in boundary], [p[1] for p in boundary])
     ring.append(ring[0])
     return [[round(x, 3), round(y, 3)] for x, y in ring]
@@ -388,7 +404,7 @@ def resolve(
     fetch_meta: Callable[[str], Optional[Dict[str, Any]]],
 ) -> Any:
     """Domain of one model."""
-    path = sources.meta_path(model)
+    path = sources.grid_meta_path(model)
     meta = fetch_meta(path) if path else None
     if meta is None or "crs_wkt" not in meta:
         if model in REGIONAL_BLENDS:

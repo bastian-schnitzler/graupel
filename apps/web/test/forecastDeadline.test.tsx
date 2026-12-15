@@ -17,7 +17,7 @@ import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoticesProvider } from "../src/components/ErrorCards.tsx";
 import { ConfigProvider, DEFAULT_CONFIG, DEFAULT_PLACE } from "../src/config/index.ts";
-import { I18nProvider, translate } from "../src/i18n/index.ts";
+import { I18nProvider } from "../src/i18n/index.ts";
 import { DaySlider } from "../src/regions/DaySlider/index.ts";
 import { MeteogramPanel } from "../src/regions/MeteogramPanel/index.ts";
 import {
@@ -39,6 +39,7 @@ import {
   createForecastLoader,
   forecastFailure,
   useDaySlider,
+  useLoadingIndicator,
   useLocation,
   type ForecastLoader,
 } from "../src/state/index.ts";
@@ -127,6 +128,12 @@ function DaySliderCard() {
   return useDaySlider().enabled ? <DaySlider /> : null;
 }
 
+/** What the page's loading display shows (REQ-955): on a PC "first" at the first load, in the place row. */
+function LoadingProbe() {
+  const { shown, event } = useLoadingIndicator();
+  return <output data-testid="loading-probe">{shown ? event : ""}</output>;
+}
+
 function renderPage(loader: ForecastLoader) {
   return render(
     <ConfigProvider config={DEFAULT_CONFIG}>
@@ -137,6 +144,7 @@ function renderPage(loader: ForecastLoader) {
               <ForecastProvider loader={loader}>
                 <DaySelectionProvider>
                   <PlaceProbe />
+                  <LoadingProbe />
                   <DaySliderCard />
                   <MeteogramPanel />
                 </DaySelectionProvider>
@@ -150,7 +158,10 @@ function renderPage(loader: ForecastLoader) {
 }
 
 const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-const loading = () => screen.getByTestId("day-slider-empty").textContent === translate("en", "forecast.loading");
+// On a PC the first load shows in the place row, without day slider and meteogram meanwhile (REQ-955).
+const loading = () =>
+  screen.getByTestId("loading-probe").textContent === "first" &&
+  document.querySelector('[data-region="day-slider"], [data-region="meteogram"]') === null;
 const busy = () => document.querySelector('[data-region="meteogram"]')?.getAttribute("aria-busy");
 const detail = () => screen.queryByTestId("error-card-detail")?.textContent ?? null;
 const retry = () => within(screen.getByTestId("forecast-error")).getByRole("button", { name: "Try again" });
@@ -238,7 +249,6 @@ describe("REQ-861: a load that hangs", () => {
     renderPage(createForecastLoader({ fetch: api.fetch }));
     await advance(LOAD_TIMEOUT_MS - 1);
     expect(loading()).toBe(true);
-    expect(busy()).toBe("true");
     expect(screen.queryByTestId("error-card")).toBeNull();
     await advance(1);
     expectError(TIMEOUT_TEXT);

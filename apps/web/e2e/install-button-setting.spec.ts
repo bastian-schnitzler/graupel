@@ -91,12 +91,12 @@ async function shownChoice(page: Page) {
 const header = (page: Page) => page.locator('[data-region="header"]');
 const downloadButton = (page: Page) => header(page).getByRole("button", { name: "Download" });
 
-test("the section is the last of the tab Design, after colour mode and map, with No chosen (REQ-809)", async ({ page }) => {
+test("the section is the last of the tab Design, after colour mode, map and the avalanche button, with No chosen (REQ-809)", async ({ page }) => {
   await withoutInstallPrompt(page);
   await load(page);
   const dialog = await openSettings(page);
   const panel = dialog.getByRole("tabpanel");
-  await expect(panel.getByRole("heading")).toHaveText(["Colour mode", "Map", SECTION]);
+  await expect(panel.getByRole("heading")).toHaveText(["Colour mode", "Map", "Show the “Avalanche report” button", SECTION]);
   const group = panel.getByRole("radiogroup", { name: SECTION });
   await expect(group.getByRole("radio")).toHaveCount(2);
   await expect(group.locator("label")).toHaveText(["Yes", "No"]);
@@ -188,7 +188,7 @@ test("installed app (standalone): the tab Design has no such section (REQ-809)",
   await load(page);
   const dialog = await openSettings(page);
   const panel = dialog.getByRole("tabpanel");
-  await expect(panel.getByRole("heading")).toHaveText(["Colour mode", "Map"]);
+  await expect(panel.getByRole("heading")).toHaveText(["Colour mode", "Map", "Show the “Avalanche report” button"]);
   await expect(dialog.getByRole("radiogroup", { name: SECTION })).toHaveCount(0);
   await expect(dialog.getByText(SECTION)).toHaveCount(0);
 });

@@ -6,6 +6,7 @@ import {
   placeKey,
   placeLabel,
   samePlace,
+  shownFavorites,
   startLocationChoice,
   useFavorites,
   useStartLocation,
@@ -27,7 +28,8 @@ export function StartLocationSettings({ titleId }: SettingsSectionProps) {
   const config = useConfig();
   const { favorites } = useFavorites(config.favorites.presets);
   const choice = useStartLocation();
-  const places: Place[] = [...favorites];
+  // One entry per place, also where favourites differ only in their switched models (REQ-936).
+  const places: Place[] = shownFavorites(favorites, false);
   for (const place of [config.startLocation, choice]) {
     if (typeof place === "object" && !places.some((item) => samePlace(item, place))) places.unshift(place);
   }

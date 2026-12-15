@@ -11,13 +11,16 @@
 import { test as base } from "@playwright/test";
 import { mockOpenMeteo } from "./openMeteo.ts";
 
-/** Favourites of an earlier visit that most tests start with (localStorage `graupel.favorites`). */
+/**
+ * Favourites of an earlier visit that most tests start with (localStorage `graupel.favorites`), stored since REQ-952:
+ * their elevations are marked as needing no new request of the elevation API (`elevationChecked`).
+ */
 export const STORED_FAVORITES = [
-  { name: "Großglockner", lat: 47.0742, lon: 12.6947, elevation: 3798 },
-  { name: "Matterhorn", lat: 45.9763, lon: 7.6586, elevation: 4478 },
-  { name: "Mont Blanc", lat: 45.8326, lon: 6.8652, elevation: 4806 },
-  { name: "Gran Paradiso", lat: 45.5175, lon: 7.2669, elevation: 4061 },
-  { name: "Ortler", lat: 46.5086, lon: 10.5447, elevation: 3905 },
+  { name: "Großglockner", lat: 47.0742, lon: 12.6947, elevation: 3798, elevationChecked: true },
+  { name: "Matterhorn", lat: 45.9763, lon: 7.6586, elevation: 4478, elevationChecked: true },
+  { name: "Mont Blanc", lat: 45.8326, lon: 6.8652, elevation: 4806, elevationChecked: true },
+  { name: "Gran Paradiso", lat: 45.5175, lon: 7.2669, elevation: 4061, elevationChecked: true },
+  { name: "Ortler", lat: 46.5086, lon: 10.5447, elevation: 3905, elevationChecked: true },
 ];
 
 /** Class of the device a test runs as (REQ-745, DEC-090): its Playwright project. */

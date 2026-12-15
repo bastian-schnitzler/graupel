@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 /** Inline SVG icons (no icon library, DEC-025). Decorative: the control carries the accessible name. */
-import type { ReactNode, SVGProps } from "react";
+import { useId, type ReactNode, type SVGProps } from "react";
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, "children">;
 
@@ -53,6 +53,16 @@ export function InfoIcon(props: IconProps) {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v6" />
       <path d="M12 7.5v.01" />
+    </Icon>
+  );
+}
+
+/** Two opposite arrows: switch a model for another (REQ-933). */
+export function SwapIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 8h14l-4-4" />
+      <path d="M20 16H6l4 4" />
     </Icon>
   );
 }
@@ -154,6 +164,19 @@ export function MapIcon(props: IconProps) {
   );
 }
 
+/** Avalanche (REQ-922): a slope with snow breaking off and tumbling down; also in the place row (`LocationPicker/Icon`). */
+export const AVALANCHE_PATH =
+  "M2 21h20M2 21L9.5 4.5l4.5 8M14.4 12.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M17 16.5a2 2 0 1 0 4 0a2 2 0 1 0-4 0" +
+  "M13.1 17.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0";
+
+export function AvalancheIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d={AVALANCHE_PATH} />
+    </Icon>
+  );
+}
+
 /** Two sheets: copy (REQ-461). */
 export function CopyIcon(props: IconProps) {
   return (
@@ -176,6 +199,30 @@ export function RefreshIcon(props: IconProps) {
         <path d="M20 12a8 8 0 1 1-2.34-5.66L20 9" />
         <path d="M20 4v5h-5" />
       </g>
+    </Icon>
+  );
+}
+
+/**
+ * Chain link with a cross over its lower right corner: reset the models to the automatic chain (REQ-959, REQ-974).
+ * A mask cuts a circle out of the link around the cross, so the cross stands clear on every background without a
+ * visible disc.
+ */
+export function ResetIcon(props: IconProps) {
+  const maskId = `reset-icon-cut-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
+  return (
+    <Icon strokeWidth="1.8" {...props}>
+      <defs>
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect x="0" y="0" width="24" height="24" fill="white" />
+          <circle cx="19.5" cy="19.5" r="4.5" fill="black" />
+        </mask>
+      </defs>
+      <g className="icon__link" mask={`url(#${maskId})`}>
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </g>
+      <path className="icon__cross" d="M17.3 17.3l4.4 4.4M21.7 17.3l-4.4 4.4" strokeWidth="2.2" />
     </Icon>
   );
 }

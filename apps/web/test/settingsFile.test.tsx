@@ -16,6 +16,8 @@ import {
   daysChoice,
   modelHeadersChoice,
   readArchiveDays,
+  readAvalancheButton,
+  readModelSwitch,
   readDewPoint,
   readHideInstallButton,
   readHistorySlider,
@@ -23,6 +25,8 @@ import {
   readRelativeHumidity,
   readScaleToVisibleRange,
   setArchiveDays,
+  setAvalancheButton,
+  setModelSwitch,
   setDewPoint,
   setHideInstallButton,
   setHistorySlider,
@@ -181,6 +185,40 @@ describe("settings file", () => {
     }
   });
 
+  it("reads whether the avalanche report button is shown; older files without it leave it out (REQ-920)", () => {
+    for (const avalancheButton of [true, false]) {
+      expect(parseSettingsFile(file({ settings: { avalancheButton } }))).toEqual({
+        ok: true,
+        value: { settings: { avalancheButton } },
+      });
+    }
+    // A file from before REQ-920 stays valid and leaves the choice as it is.
+    expect(parseSettingsFile(file({ settings: { hideInstallButton: true } }))).toEqual({
+      ok: true,
+      value: { settings: { hideInstallButton: true } },
+    });
+    for (const avalancheButton of ["true", null, 1]) {
+      expect(parseSettingsFile(file({ settings: { avalancheButton } }))).toEqual({ ok: false, error: "content" });
+    }
+  });
+
+  it("reads whether models can be switched; older files without it leave it out (REQ-932)", () => {
+    for (const modelSwitch of [true, false]) {
+      expect(parseSettingsFile(file({ settings: { modelSwitch } }))).toEqual({
+        ok: true,
+        value: { settings: { modelSwitch } },
+      });
+    }
+    // A file from before REQ-932 stays valid and leaves the choice as it is.
+    expect(parseSettingsFile(file({ settings: { avalancheButton: true } }))).toEqual({
+      ok: true,
+      value: { settings: { avalancheButton: true } },
+    });
+    for (const modelSwitch of ["true", null, 1]) {
+      expect(parseSettingsFile(file({ settings: { modelSwitch } }))).toEqual({ ok: false, error: "content" });
+    }
+  });
+
   it("leaves out what the file does not contain and skips unknown settings", () => {
     expect(parseSettingsFile(file({}))).toEqual({ ok: true, value: { settings: {} } });
     expect(parseSettingsFile(file({ settings: { units: "imperial" }, favorites: [] }))).toEqual({
@@ -300,6 +338,8 @@ describe("export and import in the settings popup", () => {
     setArchiveDays(90);
     setHistorySlider(true);
     setHideInstallButton(true);
+    setAvalancheButton(true);
+    setModelSwitch(true);
     weatherChainChoice.set(true);
     cloudChainChoice.set(false);
     setMapProvider("maptoolkit");
@@ -335,6 +375,10 @@ describe("export and import in the settings popup", () => {
           historySlider: true,
           // REQ-809
           hideInstallButton: true,
+          // REQ-920
+          avalancheButton: true,
+          // REQ-932
+          modelSwitch: true,
         },
         favorites: [MATTERHORN, INNSBRUCK],
       },
@@ -359,6 +403,8 @@ describe("export and import in the settings popup", () => {
       setArchiveDays("unlimited");
       setHistorySlider(false);
       setHideInstallButton(false);
+      setAvalancheButton(false);
+      setModelSwitch(false);
     });
     act(() => storeFavorites([BRUSSELS]));
     await chooseFile(exported);
@@ -382,6 +428,9 @@ describe("export and import in the settings popup", () => {
     expect(daysChoice.read()).toBe(3);
     tab("Modelle");
     expect(within(popup()).getByRole("checkbox", { name: "Modellköpfe anzeigen" })).toHaveProperty("checked", false);
+    // Model switching (REQ-932), in the tab Models.
+    expect(readModelSwitch()).toBe(true);
+    expect(within(popup()).getByRole("checkbox", { name: "Modellwechsel möglich" })).toHaveProperty("checked", true);
     tab("Start");
     expect(within(popup()).getByRole("combobox", { name: "Angezeigte Tage" })).toHaveProperty("value", "3");
     tab("Meteogramm");
@@ -405,6 +454,10 @@ describe("export and import in the settings popup", () => {
     tab("Design");
     const installButton = within(popup()).getByRole("radiogroup", { name: "Knopf „Installieren“ ausblenden" });
     expect(within(installButton).getByRole("radio", { name: "Ja" })).toHaveProperty("checked", true);
+    // The avalanche report button (REQ-920), in the tab Design.
+    expect(readAvalancheButton()).toBe(true);
+    const avalancheButton = within(popup()).getByRole("radiogroup", { name: "Knopf „Lawinenbericht“ anzeigen" });
+    expect(within(avalancheButton).getByRole("radio", { name: "Ja" })).toHaveProperty("checked", true);
     // The file's favourites are added to the current one (REQ-817).
     expect(readStoredFavorites()).toEqual([BRUSSELS, MATTERHORN, INNSBRUCK]);
     expect(favoriteNames()).toEqual([
@@ -444,6 +497,10 @@ describe("export and import in the settings popup", () => {
           historySlider: false,
           // The install button is shown without a choice (REQ-809).
           hideInstallButton: false,
+          // The avalanche report button is not shown without a choice (REQ-920).
+          avalancheButton: false,
+          // Model switching is off without a choice (REQ-932).
+          modelSwitch: false,
         },
         favorites: PRESETS,
       },
@@ -563,7 +620,10 @@ describe("export and import in the settings popup", () => {
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("fr");
     expect(readStoredFavorites()).toEqual([INNSBRUCK]);
     expect(favoriteNames()).toEqual([expect.stringContaining("Innsbruck")]);
-    expect(window.localStorage.getItem(FAVORITES_STORAGE_KEY)).toBe(JSON.stringify([INNSBRUCK]));
+    // As stored, with the mark of an elevation that needs no new request (REQ-952).
+    expect(window.localStorage.getItem(FAVORITES_STORAGE_KEY)).toBe(
+      JSON.stringify([{ ...INNSBRUCK, elevationChecked: true }]),
+    );
     // Closing the popup takes the card with it.
     fireEvent.click(within(popup()).getByRole("button", { name: translate("fr", "dialog.close") }));
     expect(screen.queryByRole("alert")).toBeNull();

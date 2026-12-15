@@ -19,7 +19,8 @@ import {
   type RelativeHumidityMode,
 } from "@graupel/meteogram";
 import { useConfig, type DaySliderConfig, type GraupelConfig, type StartLocation } from "../config/index.ts";
-import { isPlace, keptPlace, toPlace } from "./place.ts";
+import { modelSwitchChoice } from "./modelSwitch.ts";
+import { fromStoredPlace, isPlace, keptPlace, toPlace, toStoredPlace } from "./place.ts";
 import { decodeBoolean, encodeBoolean, storedChoice } from "./storedChoice.ts";
 
 // --- start place (REQ-470, REQ-599) -------------------------------------------------------------------------------
@@ -44,8 +45,9 @@ function decodeStartLocation(text: string): StartLocationChoice | null {
   if (text === "last" || text === "gps") return text;
   try {
     const value: unknown = JSON.parse(text);
-    // A fixed place named "My location" (from an earlier favourite) is shown by its coordinates (REQ-765).
-    return isPlace(value) ? keptPlace(value) : null;
+    // A fixed place named "My location" (from an earlier favourite) is shown by its coordinates (REQ-765); an elevation
+    // stored without the mark of REQ-952 is only the stand-in (`fromStoredPlace`).
+    return isPlace(value) ? keptPlace(fromStoredPlace(value)) : null;
   } catch {
     return null;
   }
@@ -54,7 +56,7 @@ function decodeStartLocation(text: string): StartLocationChoice | null {
 export const startLocationChoice = storedChoice<StartLocationChoice>(
   START_LOCATION_STORAGE_KEY,
   decodeStartLocation,
-  (value) => (value === "last" || value === "gps" ? value : JSON.stringify(toPlace(value))),
+  (value) => (value === "last" || value === "gps" ? value : JSON.stringify(toStoredPlace(toPlace(value)))),
 );
 
 /** Start place choice that applies on this page: the own choice, else the place shown last (REQ-599). */
@@ -363,6 +365,40 @@ export function useHideInstallButton(): boolean {
   return choice ?? DEFAULT_HIDE_INSTALL_BUTTON;
 }
 
+// --- avalanche report button (REQ-920) -------------------------------------------------------------------------------
+
+export const AVALANCHE_BUTTON_STORAGE_KEY = "graupel.avalancheButton";
+
+/** Avalanche report button without an own choice: not shown (REQ-920). */
+export const DEFAULT_AVALANCHE_BUTTON = false;
+
+/**
+ * Own choice whether the page shows the avalanche report button (REQ-920, with REQ-921 and REQ-922): chosen in the tab
+ * Design of the settings, on the website and in the installed app. With No, the default, nothing about avalanche
+ * reports is fetched. No is not stored; yes is (`"true"`).
+ */
+export const avalancheButtonChoice = storedChoice<boolean>(
+  AVALANCHE_BUTTON_STORAGE_KEY,
+  decodeBoolean,
+  encodeBoolean,
+);
+
+/** Whether the avalanche report button is switched on: the stored choice, else no. */
+export function readAvalancheButton(): boolean {
+  return avalancheButtonChoice.read() ?? DEFAULT_AVALANCHE_BUTTON;
+}
+
+/** Stores the choice (no removes the stored choice) and tells every `useAvalancheButton()`. */
+export function setAvalancheButton(on: boolean): void {
+  avalancheButtonChoice.set(on === DEFAULT_AVALANCHE_BUTTON ? null : on);
+}
+
+/** Whether the page shows the avalanche report button and looks up its report (REQ-920). */
+export function useAvalancheButton(): boolean {
+  const [choice] = avalancheButtonChoice.use();
+  return choice ?? DEFAULT_AVALANCHE_BUTTON;
+}
+
 /** Forgets choices kept for this visit only (tests). */
 export function resetDisplaySettings(): void {
   for (const choice of [
@@ -377,6 +413,8 @@ export function resetDisplaySettings(): void {
     archiveDaysChoice,
     historySliderChoice,
     hideInstallButtonChoice,
+    avalancheButtonChoice,
+    modelSwitchChoice,
   ]) {
     choice.reset();
   }

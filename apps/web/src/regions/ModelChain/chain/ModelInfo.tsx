@@ -22,9 +22,10 @@ import {
 import { createPortal } from "react-dom";
 import { useConfig } from "../../../config/index.ts";
 import { Dialog } from "../../../dialogs/Dialog.tsx";
-import { InfoIcon } from "../../../icons/index.ts";
+import { InfoIcon, SwapIcon } from "../../../icons/index.ts";
 import { useI18n, useT } from "../../../i18n/index.ts";
-import { httpsUrl, type ModelMeta } from "../../../state/chain.ts";
+import { httpsUrl, useOptionalChainSelection, type ModelMeta } from "../../../state/chain.ts";
+import { openSwitchDialog } from "../../../state/modelSwitch.ts";
 import { useModelHeaders } from "../../../state/displaySettings.ts";
 import { useForecast } from "../../../state/forecast.ts";
 import { usePhone } from "../../../state/phoneLandscape.ts";
@@ -162,6 +163,43 @@ export function ModelInfoTitle({ meta }: { meta: ModelMeta }) {
   );
 }
 
+/**
+ * Switch button beside the title of a weather chain model's details (REQ-933): only with model switching on and when
+ * the model's link has another model to switch to. It closes the details (`onOpen`) and opens the switch dialog
+ * (`ModelSwitchDialog`).
+ */
+export function ModelSwitchButton({
+  meta,
+  model,
+  onOpen,
+}: {
+  meta: ModelMeta;
+  model: WeatherModel;
+  onOpen?: (() => void) | undefined;
+}) {
+  const t = useT();
+  const selection = useOptionalChainSelection();
+  const options = selection?.switchOptions(model);
+  if (!options?.switchable) return null;
+  const label = t("modelSwitch.button", { model: meta.name });
+  return (
+    <button
+      type="button"
+      className="icon-button model-info__switch"
+      aria-label={label}
+      title={label}
+      aria-haspopup="dialog"
+      data-testid="model-switch-button"
+      onClick={() => {
+        onOpen?.();
+        openSwitchDialog({ name: model.name, ...(model.id ? { id: model.id } : {}) });
+      }}
+    >
+      <SwapIcon width={16} height={16} />
+    </button>
+  );
+}
+
 /** One run section of the popover: its title, then each run with its start in bold (REQ-687). */
 function RunSection({ title, lines, testId }: { title: string; lines: RunLine[]; testId: string }) {
   return (
@@ -217,12 +255,15 @@ export function ModelInfoContent({
   model,
   chain = "main",
   title = true,
+  onSwitch,
 }: {
   meta: ModelMeta;
   model: WeatherModel;
   chain?: ModelInfoChain;
   /** Whether the title is shown on top; the phone's dialog has it in its heading row instead (REQ-719). */
   title?: boolean;
+  /** Closes the details when the switch button beside the title opens the switch dialog (REQ-933). */
+  onSwitch?: () => void;
 }) {
   const t = useT();
   const { locale } = useI18n();
@@ -255,6 +296,7 @@ export function ModelInfoContent({
       {title ? (
         <p className="model-info__title">
           <ModelInfoTitle meta={meta} />
+          {chain === "main" && <ModelSwitchButton meta={meta} model={model} onOpen={onSwitch} />}
         </p>
       ) : null}
       {note && (
@@ -345,7 +387,12 @@ function ModelInfoDialog({
       onKeyDown={stop}
     >
       <Dialog
-        title={<ModelInfoTitle meta={meta} />}
+        title={
+          <>
+            <ModelInfoTitle meta={meta} />
+            {chain === "main" && <ModelSwitchButton meta={meta} model={model} onOpen={onClose} />}
+          </>
+        }
         onClose={onClose}
         className="model-info-dialog dialog--tall"
         testId="model-info-popover"
@@ -426,7 +473,7 @@ export function ModelInfoButton({
       {open && phone && <ModelInfoDialog meta={meta} model={model} chain={chain} onClose={onToggle} />}
       {open && !phone && (
         <ModelInfoPopover id={popoverId} {...(bounds ? { bounds } : {})}>
-          <ModelInfoContent meta={meta} model={model} chain={chain} />
+          <ModelInfoContent meta={meta} model={model} chain={chain} onSwitch={onToggle} />
         </ModelInfoPopover>
       )}
     </div>

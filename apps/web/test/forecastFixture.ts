@@ -18,6 +18,8 @@ export interface FixtureOptions {
   longitude?: number;
   /** Temperature (°C) of each hour from its index; left out: between 0 and 10 °C. */
   temperature?: (hour: number) => number;
+  /** Apparent temperature (°C) of each hour from its index and temperature; left out: none (REQ-915). */
+  apparentTemperature?: (hour: number, temperature: number) => number;
   /** Dew point (°C) of each hour from its index and temperature; left out: no dew point (REQ-593). */
   dewPoint?: (hour: number, temperature: number) => number;
   /** Relative humidity (%) of each hour from its index; left out: no relative humidity (REQ-650). */
@@ -26,6 +28,10 @@ export interface FixtureOptions {
   wind?: (hour: number) => number;
   gusts?: (hour: number) => number;
   precipitation?: (hour: number) => number;
+  /** Cloud cover (%) of each hour from its index; left out: 50 %. */
+  cloudCover?: (hour: number) => number;
+  /** WMO weather code of each hour from its index; left out: no weather code (REQ-918). */
+  weatherCode?: (hour: number) => number;
 }
 
 // Vienna: Mon 26.10.2026 00:00 CET to Sun 01.11.2026 12:00 CET (last day only half covered), today Tue 27.10.
@@ -46,12 +52,16 @@ export function forecastFixture(options: FixtureOptions = {}): ForecastResult {
       combined.push({ timestamp, variable, value, unit, model: "ICON" });
     const temperature = options.temperature ? options.temperature(h) : 5 + Math.sin(h / 4) * 5;
     add("temperature", temperature, "°C");
+    if (options.apparentTemperature) {
+      add("apparent_temperature", options.apparentTemperature(h, temperature), "°C");
+    }
     if (options.dewPoint) add("dew_point", options.dewPoint(h, temperature), "°C");
     if (options.relativeHumidity) add("relative_humidity", options.relativeHumidity(h), "%");
     add("wind_speed", options.wind ? options.wind(h) : 12 + Math.cos(h / 3) * 6, "km/h");
     add("wind_gusts", options.gusts ? options.gusts(h) : 24 + Math.cos(h / 3) * 8, "km/h");
     add("wind_direction", (h * 30) % 360, "°");
-    add("cloud_cover", 50, "%");
+    add("cloud_cover", options.cloudCover ? options.cloudCover(h) : 50, "%");
+    if (options.weatherCode) add("weather_code", options.weatherCode(h), "wmo code");
     add("precipitation", options.precipitation ? options.precipitation(h) : h % 6 === 0 ? 1 : 0, "mm");
     add("precipitation_probability", (h * 7) % 100, "%");
   }

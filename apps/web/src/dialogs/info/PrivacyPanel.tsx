@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { imprintHoster, useConfig } from "../../config/index.ts";
 import { useI18n, type MessageKey } from "../../i18n/index.ts";
-import { HOSTING, MAP_PROVIDERS, OPEN_METEO_LINKS, PRIVACY_UPDATED, type PrivacyLink } from "./privacy.ts";
+import { AVALANCHE_LINKS, HOSTING, MAP_PROVIDERS, OPEN_METEO_LINKS, PRIVACY_UPDATED, type PrivacyLink } from "./privacy.ts";
 import "./PrivacyPanel.css";
 
 /** Formats the ISO date of the policy in the active locale (UTC, so the day never shifts). */
@@ -122,6 +122,16 @@ export function PrivacyPanel() {
             </div>
           ))}
           {paragraphs("privacy.map.basis")}
+        </>,
+      )}
+
+      {/* REQ-921: only with the avalanche report button on; named whatever the setting, as the maps are. */}
+      {section(
+        "avalanche",
+        "privacy.avalanche.title",
+        <>
+          {paragraphs("privacy.avalanche.text", "privacy.avalanche.regions", "privacy.avalanche.basis")}
+          {links(AVALANCHE_LINKS)}
         </>,
       )}
 

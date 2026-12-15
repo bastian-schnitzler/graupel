@@ -46,7 +46,9 @@ Slice-Enden und Läufen, die zusammengesetzte Reihe, optional Rohdaten je Modell
 Sonnenzeiten und den Erzeugungszeitpunkt. Die Ortsbeschriftung liefert die Szene als Text (`scene.locationLabel`);
 sie steht außerhalb des SVG.
 
-`test/fixtures/*.old.svg` sind Referenz-SVGs für dieselben Fixtures; `goldenSvg.test.ts` vergleicht den Renderer damit.
+`test/fixtures/*.old.svg` sind Referenz-SVGs für dieselben Fixtures; `goldenSvg.test.ts` vergleicht den Renderer damit. `e2e/lineJoin.spec.ts` zeichnet
+die Zickzack-Werte aus `test/fixtures/zigzag.ts` in Chromium (hell und dunkel) und prüft Pixel für Pixel, dass keine
+Ecke über die Strichbreite hinausragt (`pnpm test:e2e packages/meteogram/e2e --project desktop`).
 
 ## Design-Konfiguration
 
@@ -54,7 +56,9 @@ Der Renderer enthält keine festen Farben; alle kommen aus dem Theme (`src/core/
 ist das helle Grundbild, `dark` das Gegenstück für dunkle Seiten. Abweichend von den Referenz-SVGs haben
 Böen und gefühlte Temperatur in jedem Theme die Farbe von Wind bzw. Temperatur und sind fein gestrichelt (`2 2`,
 feiner als die Modellgrenzen); die Detailzeilen markieren sie mit `dashed: true`. Ein Layout überschreibt Farbe und
-Strichart je Kurve (`color`, `dashed: false`). Die Höhenangabe des Orts an der Geländelinie (`terrain.label`) liegt über
+Strichart je Kurve (`color`, `dashed: false`). Alle Linienpfade der Bereiche (Kurven, gestrichelte Stücke,
+Taupunktlinie, Stoppmarken) haben dieselbe runde Linienverbindung (`LINE_JOIN`, `stroke-linejoin="round"`), so
+ragt an spitzen Knicken keine Ecke über die Strichbreite hinaus, auch nicht im PNG (REQ-916). Die Höhenangabe des Orts an der Geländelinie (`terrain.label`) liegt über
 Wolkenprofil und Kurven, mit einem Rand in der Farbe von `background`; sie hat so überall eine Schriftfarbe (REQ-510).
 Eigene Themes überschreiben
 Tokens eines eingebauten Themes, je Gruppe einzeln:
@@ -84,6 +88,13 @@ Schnee hat die Farbe des Hintergrunds (REQ-486): In `light` und `dark` sind `sno
 `snowfall` und `snowfall_with_rain` gleich `background` (weiße Balken auf Weiß, dunkle auf Dunkel); sichtbar macht sie
 der Rand `snow.outline`. Überschreibt ein Theme `background`, gehen diese Schneefarben mit, sofern es sie nicht selbst
 setzt: `{ base: "dark", background: "#1a2129" }` zeichnet Schnee in `#1a2129`.
+
+Gewitter (Wettercode 95, 96, 99) zeigt jedes Feld der Symbolreihe mit genau einem Symbol im runden Feld
+(`thunderstormIcon`, REQ-924): dem Blitz mit Wolke (Lucide `cloud-lightning`), sobald im Zeitfeld Niederschlag fällt
+(eine Stunde mit mehr als 0 mm `precipitation`) oder der Bewölkungsgrad 50 % erreicht (eine Stunde mit mindestens
+50 % `cloud_cover`), sonst dem großen Blitz allein (Lucide `zap`, gefüllt); maßgeblich sind die Daten der aktiven
+Hauptkette (`aggregateThunderstorms`, DEC-195). Die Gruppe trägt `data-weather-code` (schwerster Code im Feld) und
+`data-thunderstorm-symbol` (`bolt` oder `cloud`); eine Hagelwolke zeichnet der Kern nicht mehr.
 
 ### Kopffarbe je Modell
 
@@ -467,6 +478,6 @@ passt das vorinstallierte Chromium nicht zur Version von `@playwright/test`, zei
 ## Lizenz
 
 MPL-2.0 (`LICENSE`, `"license": "MPL-2.0"` in `package.json`, SPDX-Header in jeder Quelldatei unter `src/`, `test/`,
-`demo/` und `e2e/`). Die inline übernommenen Lucide-Icons `CloudLightning` und `CloudHail` stehen unter ISC; Hinweis
+`demo/` und `e2e/`). Die inline übernommenen Lucide-Icons `Zap` und `CloudLightning` stehen unter ISC; Hinweis
 und Lizenztext in `THIRD_PARTY_LICENSES.md`. Das Paket enthält keine Fonts und keine
 GPL-Assets; `test/license.test.ts` prüft Header, `LICENSE`, `package.json` und das Fehlen von GPL-Material.

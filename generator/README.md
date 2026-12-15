@@ -25,7 +25,8 @@ Anfragen an Open-Meteo sind auf 8 je Sekunde gedrosselt und werden begrenzt wied
 ## Eingaben
 
 - `sources/models.yaml`: kuratierte Katalogfelder (Name, Anbieter, Region, Auflösung, aktiv, `documentation_url`),
-  Metadaten-Pfade (`meta_path`, `ensemble_meta_path`), Probe-Punkte; Anbieter neuer Modelle nach ID-Präfix;
+  Metadaten-Pfade (`meta_path`, `ensemble_meta_path`; `grid_meta_path` nur für `domains`, wenn `meta_path` kein
+  Gitter-Rechteck nennt, z. B. ICON auf dem nativen Gitter), Probe-Punkte; Anbieter neuer Modelle nach ID-Präfix;
   `provider_urls`: Homepage je Anbieter; `excluded_models`: Modelle der Open-Meteo-Enum, die nicht in den Katalog
   kommen (auch nicht mit `--offline`); `extra_models`: Modelle, die die Forecast-API liefert, obwohl die Enum sie
   nicht nennt (z. B. RRFS); sie werden wie Enum-Modelle geprüft und hinter den Enum-Modellen eingereiht. Alle URLs

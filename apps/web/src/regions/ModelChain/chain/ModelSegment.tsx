@@ -73,6 +73,7 @@ export function ModelSegment({
       className="model-card"
       style={{ borderTopColor: shade.color }}
       data-chain-color={shade.color}
+      data-switched={shade.switched ? "true" : undefined}
       data-model={model.name}
       title={title}
     >

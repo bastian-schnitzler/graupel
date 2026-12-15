@@ -6,12 +6,14 @@ trägt den SPDX-Header `SPDX-License-Identifier: MPL-2.0`. Diese Datei nennt fre
 
 ## Fremdes Material
 
-### Lucide-Icons `CloudLightning` und `CloudHail`
+### Lucide-Icons `Zap` und `CloudLightning`
 
-- **Wo:** `src/render/thunderstormIconLayer.ts` (Pfaddaten der Glyphen `cloud-lightning` und `cloud-hail`, inline,
-  damit der Kern keine Abhängigkeiten hat); im Build in `dist/index.js` samt Hinweis.
+- **Wo:** `src/render/thunderstormIconLayer.ts` (Pfaddaten der Glyphen `zap` und `cloud-lightning`, inline, damit der
+  Kern keine Abhängigkeiten hat); im Build in `dist/index.js` samt Hinweis. Bis Version 0.12 kam `cloud-hail` dazu;
+  seit REQ-924 (Version 0.13.0) zeichnet der Kern stattdessen `zap` (großer Blitz).
 - **Quelle:** Lucide (<https://lucide.dev>, <https://github.com/lucide-icons/lucide>), übernommen aus `lucide-react`
-  1.44.0. Beide Icons gehören nicht zu den aus Feather (MIT) abgeleiteten Lucide-Icons.
+  1.44.0. Beide Icons gehören nicht zu den aus Feather (MIT) abgeleiteten Lucide-Icons
+  (Liste in der `LICENSE` von `lucide-react` 1.44.0).
 - **Lizenz:** ISC
 
 ```text
@@ -42,4 +44,6 @@ im Paket.
 Registry und Layouts sind eigene, kuratierte Daten ohne Bezug zu heruntergeladenen Open-Meteo-Daten (die Registry
 nennt nur die Variablennamen der API); sie stehen deshalb wie der Code unter MPL-2.0 und nicht unter CC BY 4.0.
 Sobald `@graupel/model-data` die Registry und die Layouts liefert, ersetzen diese die eingebauten Kopien; die Lizenz
-ändert sich dadurch nicht. Die Golden-SVGs enthalten die Pfade der Lucide-Icons oben (ISC).
+ändert sich dadurch nicht. Die Golden-SVGs enthalten die Pfade der Lucide-Icons `CloudLightning` und `CloudHail`
+(ISC, Lizenztext oben; `CloudHail` gehört ebenfalls nicht zu den aus Feather abgeleiteten Icons), die SVG-Snapshots
+unter `test/__snapshots__/` die von `Zap` und `CloudLightning`.

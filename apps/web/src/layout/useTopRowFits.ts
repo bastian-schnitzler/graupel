@@ -16,10 +16,19 @@ export const SEARCH_MIN_REM = 8;
 
 const px = (value: string) => parseFloat(value) || 0;
 
+/**
+ * The place row's slot for the loading display (REQ-955): it takes only the room that is free and shows just the symbol
+ * where the text does not fit, so it never decides whether the row fits. Counted, its text during the first load would
+ * send a tablet to the phone's row for good.
+ */
+const STATUS_SLOT = ".location__status-slot";
+
 /** Width the children of a flex `row` take side by side with its gaps; `flexible` counts `flexibleWidth` instead. */
 function rowWidth(row: Element, flexible: string | null, flexibleWidth: number): number {
   const style = getComputedStyle(row);
-  const children = [...row.children].filter((child) => child.getBoundingClientRect().width > 0);
+  const children = [...row.children].filter(
+    (child) => !child.matches(STATUS_SLOT) && child.getBoundingClientRect().width > 0,
+  );
   if (children.length === 0) return 0;
   const widths = children.map((child) => {
     if (flexible !== null && child.matches(flexible)) return flexibleWidth;

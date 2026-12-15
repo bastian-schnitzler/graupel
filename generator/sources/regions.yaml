@@ -196,18 +196,19 @@ regions:
     priority: 20
     group: North America
     countries: ["US", "PR", "VI"]
-    # RRFS (Nachfolger von HRRR, REQ-768) reicht über CONUS bis 84 h, dann
-    # NBM (statistischer Blend, ohne Druckflächen) bis 264 h; Alaska bekommt
-    # nur HRDPS / RDPS.
-    main: [ncep_rrfs_conus, cmc_gem_hrdps, cmc_gem_rdps, ncep_nbm_conus, ecmwf_ifs]
-    cloud: [ncep_rrfs_conus, cmc_gem_hrdps, cmc_gem_rdps, ecmwf_ifs025]
+    # HRRR vor RRFS, wo es den Ort abdeckt (REQ-937); RRFS reicht über CONUS
+    # bis 84 h, dann NBM (statistischer Blend, ohne Druckflächen) bis 264 h;
+    # Alaska bekommt nur HRDPS / RDPS.
+    main: [ncep_hrrr_conus, ncep_rrfs_conus, cmc_gem_hrdps, cmc_gem_rdps, ncep_nbm_conus, ecmwf_ifs]
+    cloud: [ncep_hrrr_conus, ncep_rrfs_conus, cmc_gem_hrdps, cmc_gem_rdps, ecmwf_ifs025]
   - id: canada
     name: "Canada"
     priority: 20
     group: North America
     countries: ["CA", "PM"]
-    main: [cmc_gem_hrdps, ncep_rrfs_conus, cmc_gem_rdps, ecmwf_ifs]
-    cloud: [cmc_gem_hrdps, ncep_rrfs_conus, cmc_gem_rdps, ecmwf_ifs025]
+    # HRRR vor RRFS, wo es den Ort abdeckt (REQ-937).
+    main: [cmc_gem_hrdps, ncep_hrrr_conus, ncep_rrfs_conus, cmc_gem_rdps, ecmwf_ifs]
+    cloud: [cmc_gem_hrdps, ncep_hrrr_conus, ncep_rrfs_conus, cmc_gem_rdps, ecmwf_ifs025]
   - id: japan
     name: "Japan"
     priority: 20

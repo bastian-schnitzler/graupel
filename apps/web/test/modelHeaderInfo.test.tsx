@@ -248,6 +248,42 @@ describe("ModelHeaderInfo", () => {
     );
   });
 
+  // REQ-939: ICON-D2's first hours in a header part of their own, "RUC"; one button for ICON-D2, in its widest part.
+  const rucChain: ForecastResult["chain"] = [
+    { ...DEFAULT_CHAIN[0]!, model: "RUC", shortName: "RUC", sliceEndHours: 27, partOf: "ICON-D2" } as ForecastResult["chain"][number],
+    ...DEFAULT_CHAIN,
+  ];
+  const renderRuc = (parts: MeasuredSegment[]) =>
+    render(
+      <I18nProvider browserLanguages={["en"]}>
+        <Chart segments={parts} chain={rucChain} />
+      </I18nProvider>,
+    );
+
+  it("puts ICON-D2's button into the part RUC, opening the ICON-D2 popover (REQ-939)", () => {
+    renderRuc([segment("RUC", 0, 270, 40), segment("ICON-D2", 270, 460, 380), segment("ICON-EU", 460, 900, 700)]);
+    const buttons = screen.getAllByTestId("model-header-info-button");
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Details for ICON-D2",
+      "Details for ICON-EU",
+    ]);
+    const item = buttons[0]!.parentElement!;
+    expect(item.getAttribute("data-model")).toBe("ICON-D2");
+    // Right of "RUC", in the first part.
+    expect(item.style.left).toBe("44px");
+    fireEvent.click(buttons[0]!);
+    expect(within(screen.getByTestId("model-info-popover")).getByTestId("model-info-title").textContent).toContain(
+      "ICON-D2",
+    );
+  });
+
+  it("takes the wider ICON-D2 part where RUC is the narrower one (REQ-643, REQ-939)", () => {
+    renderRuc([segment("RUC", 0, 100, 40), segment("ICON-D2", 100, 460, 300)]);
+    const buttons = screen.getAllByTestId("model-header-info-button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.parentElement!.style.left).toBe("304px");
+  });
+
   it("has no buttons while the weather chain card is shown", () => {
     weatherChainChoice.set(true);
     renderChart();

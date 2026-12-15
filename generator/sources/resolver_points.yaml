@@ -20,6 +20,9 @@ points:
   - {name: Mont Blanc, lat: 45.8326, lon: 6.8652, region: western_alps_fr, reason: region}
   - {name: Courmayeur, lat: 45.79, lon: 6.97, region: western_alps_fr, reason: region}
   - {name: München, lat: 48.137, lon: 11.576, region: germany, reason: region}
+  # REQ-769: ICON-D2 und ICON-EU auf dem nativen Gitter.
+  - {name: Hamburg, lat: 53.551, lon: 9.994, region: germany, reason: region}
+  - {name: Warschau, lat: 52.2297, lon: 21.0122, region: poland, reason: region}
   - {name: Wien, lat: 48.208, lon: 16.373, region: austria, reason: region}
   - {name: Sölden, lat: 46.9655, lon: 11.0076, region: austria, reason: region}
   - {name: Innsbruck, lat: 47.2692, lon: 11.4041, region: austria, reason: region}
@@ -33,6 +36,7 @@ points:
   - {name: Kehl, lat: 48.57, lon: 7.81, region: germany, reason: region}
   - {name: Straßburg, lat: 48.58, lon: 7.75, region: france, reason: region}
   - {name: Anchorage, lat: 61.22, lon: -149.9, region: usa, reason: region}
+  - {name: Toronto, lat: 43.653, lon: -79.383, region: canada, reason: region}
   - {name: Taipeh, lat: 25.03, lon: 121.56, region: null, reason: domain_fallback}
   - {name: Mittelatlantik, lat: 40.0, lon: -35.0, region: null, reason: global_fallback}
   - {name: Longyearbyen, lat: 78.22, lon: 15.65}

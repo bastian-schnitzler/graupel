@@ -21,6 +21,7 @@ import {
   type GraupelConfig,
 } from "../src/config/index.ts";
 import { resetModelChainView, setModelChainVisible } from "../src/state/index.ts";
+import { failRequests, firstLoadEnded } from "./firstLoadEnded.ts";
 
 afterEach(() => {
   cleanup();
@@ -310,28 +311,34 @@ describe("ConfigProvider", () => {
 });
 
 describe("switches in the app", () => {
-  function renderWith(overrides: Partial<GraupelConfig>) {
-    return render(
+  // Day slider and meteogram stand once the first load has ended (REQ-955): it fails at once here.
+  async function renderWith(overrides: Partial<GraupelConfig>) {
+    failRequests();
+    const view = render(
       <ConfigProvider config={{ ...DEFAULT_CONFIG, ...overrides }}>
         <App />
       </ConfigProvider>,
     );
+    await firstLoadEnded();
+    return view;
   }
 
-  it("leaves out the model chain when modelChain is false", () => {
-    const { container } = renderWith({ modelChain: false });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("leaves out the model chain when modelChain is false", async () => {
+    const { container } = await renderWith({ modelChain: false });
     expect(regions(container)).toEqual(["location", "header", "day-slider", "meteogram", "footer"]);
   });
 
-  it("leaves out the day slider when daySlider.enabled is false", () => {
+  it("leaves out the day slider when daySlider.enabled is false", async () => {
     setModelChainVisible(true);
-    const { container } = renderWith({ daySlider: { enabled: false, days: 7 } });
+    const { container } = await renderWith({ daySlider: { enabled: false, days: 7 } });
     expect(regions(container)).toEqual(["location", "header", "model-chain", "meteogram", "footer"]);
   });
 
-  it("shows both when switched on", () => {
+  it("shows both when switched on", async () => {
     setModelChainVisible(true);
-    const { container } = renderWith({});
+    const { container } = await renderWith({});
     expect(regions(container)).toContain("model-chain");
     expect(regions(container)).toContain("day-slider");
   });

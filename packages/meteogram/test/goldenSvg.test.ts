@@ -26,10 +26,14 @@
  * Since REQ-695 the run in a split model header has no month ("15 Z00" instead of "10/15Z00");
  * the comparison writes the reference runs in the new form (both runs of the fixture lie on one day).
  * Since REQ-747 a halo is its own element behind its label; the comparison folds it back into the text.
+ * Since REQ-916 every line path has a round join; the comparison removes it (`lineJoin.test.ts`).
+ * Since REQ-924 a thunderstorm icon has one glyph (bolt or bolt with a cloud, no hail cloud) and the
+ * attribute `data-thunderstorm-symbol`; the comparison leaves out the glyphs and the attribute.
  */
 import { describe, expect, it, vi } from "vitest";
 import { LIGHT_THEME } from "../src/core/theme";
 import { PAIRED_SERIES_DASH_ARRAY } from "../src/layouts/seriesPresets";
+import { LINE_JOIN } from "../src/render/chartArea";
 import { meteogramToSvgString } from "../src/render/meteogram";
 import { createMeteogramScene } from "../src/render/scene";
 import { FIXTURES } from "./fixtures/meteogramFixtures";
@@ -383,6 +387,52 @@ function withoutMidLine(node: Canonical): Canonical {
   };
 }
 
+const WIND_SCALE_TEST_IDS = new Set(["wind-speed-path", "wind-gusts-path", "wind-gusts-stops-path", "axis-max"]);
+
+/**
+ * Undoes REQ-949 on both charts: since then the wind axis reaches the area's top edge, so the wind
+ * curves and the maximum label of the wind area differ from the reference. They are left out of the wind area;
+ * `midLine.test.ts` covers the new scale.
+ */
+function withoutWindScale(node: Canonical, inWind = false): Canonical {
+  const wind = inWind || attrOf(node, "data-area-id") === "wind";
+  return {
+    ...node,
+    children: node.children
+      .filter(
+        (child) => !wind || typeof child === "string" || !WIND_SCALE_TEST_IDS.has(attrOf(child, "data-testid") ?? ""),
+      )
+      .map((child) => (typeof child === "string" ? child : withoutWindScale(child, wind))),
+  };
+}
+
+/** Undoes REQ-916: the line paths (stroked, without fill) without their join. */
+function withoutLineJoin(node: Canonical): Canonical {
+  const isLine = node.tag === "path" && attrOf(node, "fill") === "none" && attrOf(node, "stroke-linejoin") === LINE_JOIN;
+  return {
+    ...node,
+    attrs: isLine ? node.attrs.filter(([name]) => name !== "stroke-linejoin") : node.attrs,
+    children: node.children.map((child) => (typeof child === "string" ? child : withoutLineJoin(child))),
+  };
+}
+
+/**
+ * Undoes REQ-924 on both charts: the thunderstorm icons without their glyphs (one glyph per slot now,
+ * the bolt or the bolt with a cloud, instead of the cloud with a bolt and the hail cloud) and without the new
+ * attribute `data-thunderstorm-symbol`. Group, position, code and circle stay in the comparison;
+ * `thunderstormIconLayer.test.ts` covers the glyphs.
+ */
+function withoutThunderstormGlyphs(node: Canonical, inIcon = false): Canonical {
+  const isIcon = attrOf(node, "data-testid") === "thunderstorm-icon";
+  return {
+    ...node,
+    attrs: isIcon ? node.attrs.filter(([name]) => name !== "data-thunderstorm-symbol") : node.attrs,
+    children: node.children
+      .filter((child) => !(inIcon || isIcon) || typeof child === "string" || child.tag !== "svg")
+      .map((child) => (typeof child === "string" ? child : withoutThunderstormGlyphs(child, inIcon || isIcon))),
+  };
+}
+
 /** Path and description of the first difference, or null. */
 function firstDifference(
   actual: Canonical | string,
@@ -421,10 +471,17 @@ describe("SVG equals the reference chart", () => {
       // The reference always draws the cloud-chain boundaries; since REQ-524 only on request. Its axes spanned all data
       // also when zoomed; since REQ-655 the precipitation and wind axes follow the visible range unless switched off.
       const markup = meteogramToSvgString(input, { ...options, showCloudBoundaries: true, scaleToVisibleRange: false });
-      const actual = withoutMidLine(
-        withoutZeroLabel(withoutFirstAreaTopBorder(withJoinedDashPieces(withTerrainLabelInMask(withHaloInText(parse(markup)))))),
+      const actual = withoutLineJoin(
+        withoutMidLine(
+          withoutZeroLabel(
+            withoutFirstAreaTopBorder(withJoinedDashPieces(withTerrainLabelInMask(withHaloInText(parse(markup))))),
+          ),
+        ),
       );
-      const compare = name === "normal" ? withoutWindArrows : (node: Canonical) => node;
+      const compare =
+        name === "normal"
+          ? (node: Canonical) => withoutWindScale(withoutThunderstormGlyphs(withoutWindArrows(node)))
+          : (node: Canonical) => withoutWindScale(withoutThunderstormGlyphs(node));
       expect(firstDifference(compare(actual), compare(withDashedPathsAsDrawn(expected, actual)))).toBeNull();
     });
   }
@@ -529,6 +586,26 @@ describe("SVG equals the reference chart", () => {
     expect(count(svg, isZeroLabel)).toBe(1);
     expect(count(withoutZeroLabel(svg), isZeroLabel)).toBe(0);
     expect(count(withoutZeroLabel(svg), isText)).toBe(count(svg, isText) - 1);
+  });
+
+  it("the comparison leaves out exactly the thunderstorm glyphs and their symbol (REQ-924)", () => {
+    const { input, options } = FIXTURES.power;
+    const svg = parse(meteogramToSvgString(input, options));
+    const count = (node: Canonical, match: (child: Canonical) => boolean): number =>
+      (match(node) ? 1 : 0) +
+      node.children.reduce((sum, child) => sum + (typeof child === "string" ? 0 : count(child, match)), 0);
+    const isGlyph = (node: Canonical) => node.tag === "svg" && /\blucide\b/.test(attrOf(node, "class") ?? "");
+    const isIcon = (node: Canonical) => attrOf(node, "data-testid") === "thunderstorm-icon";
+    const withSymbol = (node: Canonical) => attrOf(node, "data-thunderstorm-symbol") !== undefined;
+    const stripped = withoutThunderstormGlyphs(svg);
+    expect(count(svg, isIcon)).toBe(3);
+    expect(count(svg, isGlyph)).toBe(3);
+    expect(count(svg, withSymbol)).toBe(3);
+    expect(count(stripped, isGlyph)).toBe(0);
+    expect(count(stripped, withSymbol)).toBe(0);
+    expect(count(stripped, isIcon)).toBe(3);
+    expect(count(stripped, (node) => node.tag === "circle")).toBe(count(svg, (node) => node.tag === "circle"));
+    expect(count(stripped, (node) => node.tag === "svg")).toBe(count(svg, (node) => node.tag === "svg") - 3);
   });
 
   it("the comparison notices a changed colour, a missing node and a changed text", () => {

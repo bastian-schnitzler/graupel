@@ -499,8 +499,9 @@ test("on a phone a double-tap puts a moved boundary back (REQ-498)", async ({ pa
   await expect(range).toHaveText(`0–${start} h`);
 });
 
-// REQ-497: a load that takes a while shows "Updating forecast…" over the chart, which keeps its place.
-test("a slow reload shows the update message over the meteogram without moving it", async ({ page }) => {
+// REQ-955: a load that takes a while shows "Loading forecast…" (no longer "Updating forecast…" of REQ-497), and the
+// chart keeps its place; on the desktop the message stands in the place row (REQ-940, updating-message.spec.ts).
+test("REQ-955: a slow reload shows the loading display without moving the meteogram", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(APP);
   await expect(meteogram(page).locator("svg.meteogram-svg-integrated")).toBeVisible();
@@ -516,10 +517,9 @@ test("a slow reload shows the update message over the meteogram without moving i
   });
   await pickInnsbruck(page);
   const message = page.getByTestId("forecast-loading");
-  await expect(message).toHaveText("Updating forecast…");
+  await expect(message).toHaveText("Loading forecast…");
   expect((await scroll.boundingBox())!.y).toBe(top);
-  const box = (await message.boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(top - 1);
+  await expect(page.locator('[data-region="location"]').getByTestId("forecast-loading")).toBeVisible();
   release();
   await expect(message).toHaveCount(0);
   expect((await scroll.boundingBox())!.y).toBe(top);

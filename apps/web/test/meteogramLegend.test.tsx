@@ -10,15 +10,27 @@
  * e2e/meteogram-legend.spec.ts. On the narrow page's card the wind arrows' entry is only "Direction", in every language
  * the short form; on the desktop it stays "Wind direction" (REQ-720). The PNG export of the core is mocked (jsdom has
  * no canvas). On a tablet in landscape the card's groups stand in four columns, with or without the dew point and the
- * relative humidity, in the legend's order: temperature, precipitation, wind, time marks (REQ-756, REQ-763).
+ * relative humidity, in the legend's order: temperature, precipitation, wind, time marks (REQ-756, REQ-763). Long words
+ * break only at their syllables, with a hyphen, in every language (REQ-866); how they break on screen is checked in the
+ * browser.
  */
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { LIGHT_THEME, getSeriesDashArray } from "@graupel/meteogram";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfigProvider, DEFAULT_CONFIG } from "../src/config/index.ts";
 import { NoticesProvider } from "../src/components/ErrorCards.tsx";
 import { DialogsProvider } from "../src/dialogs/index.ts";
-import { I18nProvider, LANGUAGES, MESSAGES, translate } from "../src/i18n/index.ts";
+import {
+  I18nProvider,
+  LANGUAGES,
+  MESSAGES,
+  translate,
+  type Language,
+  type MessageKey,
+} from "../src/i18n/index.ts";
 import { Header } from "../src/regions/Header/index.ts";
 import { MeteogramPanel } from "../src/regions/MeteogramPanel/index.ts";
 import {
@@ -62,6 +74,11 @@ vi.mock("@graupel/meteogram/png", () => ({
   meteogramToPng: vi.fn(() => Promise.resolve(new Blob([], { type: "image/png" }))),
 }));
 
+/** The soft hyphen: where a long word of the legend may break, with a hyphen (REQ-866). */
+const SOFT_HYPHEN = String.fromCharCode(0xad);
+/** A text as it reads, without its soft hyphens. */
+const plain = (text: string | null | undefined) => (text ?? "").replaceAll(SOFT_HYPHEN, "");
+
 beforeEach(() => {
   window.localStorage.clear();
   resetDisplaySettings();
@@ -101,14 +118,16 @@ function stubCardLeft(left: number) {
   });
 }
 
-/** Header (with the settings popup) and the meteogram of a forecast with dew point and relative humidity. */
-async function renderPage() {
+/**
+ * Header (with the settings popup) and the meteogram of a forecast with dew point and relative humidity, in `language`.
+ */
+async function renderPage(language: Language = "en") {
   const loader = vi.fn<ForecastLoader>(async () =>
     forecastFixture({ relativeHumidity: (hour) => 60 + 20 * Math.sin(hour / 5), dewPoint: (_hour, t) => t - 2 }),
   );
   render(
     <ConfigProvider config={DEFAULT_CONFIG}>
-      <I18nProvider languages={["en"]} fallbackLanguage="en" browserLanguages={[]}>
+      <I18nProvider languages={[language]} fallbackLanguage={language} browserLanguages={[]}>
         <NoticesProvider>
           <DialogsProvider>
             <LocationProvider>
@@ -425,7 +444,7 @@ describe("model header in the legend (REQ-677)", () => {
     };
     expect(Object.keys(MESSAGES).sort()).toEqual(Object.keys(names));
     for (const [language, messages] of Object.entries(MESSAGES)) {
-      expect(messages["meteogram.legend.modelHeader"]).toBe(names[language as keyof typeof names]);
+      expect(plain(messages["meteogram.legend.modelHeader"])).toBe(names[language as keyof typeof names]);
     }
   });
 
@@ -616,10 +635,10 @@ describe("short texts on the narrow page's card (REQ-720)", () => {
   it("names the wind arrows Direction on the narrow card and Wind direction elsewhere, in every language", () => {
     expect([...LANGUAGES].sort()).toEqual(Object.keys(SHORT));
     for (const language of LANGUAGES) {
-      expect(translate(language, legendLabel("windDirection", true))).toBe(SHORT[language]);
-      expect(translate(language, legendLabel("windDirection", false))).toBe(FULL[language]);
+      expect(plain(translate(language, legendLabel("windDirection", true)))).toBe(SHORT[language]);
+      expect(plain(translate(language, legendLabel("windDirection", false)))).toBe(FULL[language]);
       // Each language has its own short text, shorter than the full one.
-      expect(MESSAGES[language]["meteogram.legend.windDirectionShort"]).toBe(SHORT[language]);
+      expect(plain(MESSAGES[language]["meteogram.legend.windDirectionShort"])).toBe(SHORT[language]);
       expect(SHORT[language].length).toBeLessThan(FULL[language].length);
     }
   });
@@ -630,7 +649,7 @@ describe("short texts on the narrow page's card (REQ-720)", () => {
     }
   });
 
-  const windDirection = () => legend()!.querySelector('[data-key="windDirection"] > span')!.textContent;
+  const windDirection = () => plain(legend()!.querySelector('[data-key="windDirection"] > span')!.textContent);
 
   it("on the page: Direction on a narrow page", async () => {
     stubNarrowPage(true);
@@ -717,7 +736,7 @@ describe("columns of the card on a tablet in landscape (REQ-756, REQ-763)", () =
     expect(legend()!.dataset.columns).toBe("4");
     expect(columns()).toEqual([["temp"], ["precip"], ["wind"], ["time"]]);
     // The entries keep their texts, as on the narrow page's card (REQ-720).
-    expect(legend()!.querySelector('[data-key="windDirection"] > span')!.textContent).toBe("Direction");
+    expect(plain(legend()!.querySelector('[data-key="windDirection"] > span')!.textContent)).toBe("Direction");
     cleanup();
 
     stubTablet(false);
@@ -742,5 +761,210 @@ describe("columns of the card on a tablet in landscape (REQ-756, REQ-763)", () =
     expect(legend()!.classList.contains("meteogram-legend--wide")).toBe(true);
     expect(legend()!.dataset.columns).toBeUndefined();
     expect(columns()).toEqual([]);
+  });
+});
+
+describe("long words break only at their syllables (REQ-866)", () => {
+  /**
+   * A run of letters the browser does not break, from a space or hyphen to the next (words joined by a slash count
+   * together: Chromium does not break after it), of this many letters or more has soft hyphens at the syllables of its
+   * words: the narrowest legend, 120 px beside the card on the desktop, has 72 px for a text at 12 px, room for about
+   * nine letters.
+   */
+  const LONG_RUN = 9;
+
+  /**
+   * Each word of a long run in the legend's texts with its syllables, set apart by "·" where its soft hyphens stand; a
+   * word of one syllable as it is.
+   */
+  const SYLLABLES: Record<Language, Record<string, string>> = {
+    cs: {
+      Relativní: "Re·la·tiv·ní",
+      Pravděpodobnost: "Prav·dě·po·dob·nost",
+      Oblačnost: "Ob·lač·nost",
+      Východ: "Vý·chod",
+      západ: "zá·pad",
+    },
+    da: {
+      Forklaring: "For·kla·ring",
+      Temperatur: "Tem·pe·ra·tur",
+      luftfugtighed: "luft·fug·tig·hed",
+      Nedbørssandsynlighed: "Ned·børs·sand·syn·lig·hed",
+      Vindretning: "Vind·ret·ning",
+      Tordenvejr: "Tor·den·vejr",
+      Solopgang: "Sol·op·gang",
+      Vejrmodel: "Vejr·mo·del",
+    },
+    de: {
+      Temperatur: "Tem·pe·ra·tur",
+      Luftfeuchte: "Luft·feuch·te",
+      Niederschlag: "Nie·der·schlag",
+      Niederschlagswahrscheinlichkeit: "Nie·der·schlags·wahr·schein·lich·keit",
+      Bewölkung: "Be·wöl·kung",
+      Windrichtung: "Wind·rich·tung",
+      Tageslicht: "Ta·ges·licht",
+      Sonnenauf: "Son·nen·auf",
+      untergang: "un·ter·gang",
+      Wettermodell: "Wet·ter·mo·dell",
+    },
+    en: {
+      Temperature: "Tem·per·a·ture",
+      Precipitation: "Pre·cip·i·ta·tion",
+      probability: "prob·a·bil·i·ty",
+      direction: "di·rec·tion",
+      Direction: "Di·rec·tion",
+      Thunderstorm: "Thun·der·storm",
+      Sunrise: "Sun·rise",
+      sunset: "sun·set",
+    },
+    fr: {
+      Température: "Tem·pé·ra·ture",
+      ressentie: "res·sen·tie",
+      Précipitations: "Pré·ci·pi·ta·tions",
+      Probabilité: "Pro·ba·bi·li·té",
+      précipitations: "pré·ci·pi·ta·tions",
+      Nébulosité: "Né·bu·lo·si·té",
+      Direction: "Di·rec·tion",
+      Maintenant: "Main·te·nant",
+      Lever: "Le·ver",
+      coucher: "cou·cher",
+    },
+    it: {
+      Temperatura: "Tem·pe·ra·tu·ra",
+      percepita: "per·ce·pi·ta",
+      Precipitazioni: "Pre·ci·pi·ta·zio·ni",
+      Probabilità: "Pro·ba·bi·li·tà",
+      precipitazione: "pre·ci·pi·ta·zio·ne",
+      Nuvolosità: "Nu·vo·lo·si·tà",
+      Direzione: "Di·re·zio·ne",
+      Temporale: "Tem·po·ra·le",
+      Alba: "Al·ba",
+      tramonto: "tra·mon·to",
+    },
+    nl: {
+      Temperatuur: "Tem·pe·ra·tuur",
+      Gevoelstemperatuur: "Ge·voels·tem·pe·ra·tuur",
+      Relatieve: "Re·la·tie·ve",
+      luchtvochtigheid: "lucht·voch·tig·heid",
+      Neerslagkans: "Neer·slag·kans",
+      Bewolking: "Be·wol·king",
+      Windstoten: "Wind·sto·ten",
+      Windrichting: "Wind·rich·ting",
+      Zonsopkomst: "Zons·op·komst",
+      ondergang: "on·der·gang",
+      Weermodel: "Weer·mo·del",
+    },
+    sl: {
+      Temperatura: "Tem·pe·ra·tu·ra",
+      temperatura: "tem·pe·ra·tu·ra",
+      Relativna: "Re·la·tiv·na",
+      Verjetnost: "Ver·jet·nost",
+      Oblačnost: "Ob·lač·nost",
+      Vremenski: "Vre·men·ski",
+      vzhod: "vzhod",
+      zahod: "za·hod",
+    },
+  };
+
+  /** The legend's texts: its title and every entry, also the narrow card's short ones (REQ-720). */
+  const TEXTS: readonly MessageKey[] = [
+    "meteogram.legend.title",
+    ...LEGEND_ITEMS.map((item) => item.label),
+    "meteogram.legend.windDirectionShort",
+  ];
+
+  /** A word: letters with the soft hyphens between them, apart from the next at a space, hyphen, slash or bracket. */
+  const WORD = new RegExp(`[\\p{L}${SOFT_HYPHEN}]+`, "gu");
+  /** A text with "·" for its soft hyphens. */
+  const marked = (text: string | null | undefined) => (text ?? "").replaceAll(SOFT_HYPHEN, "·");
+
+  it("puts soft hyphens at each syllable of every long run in every language, and nowhere else", () => {
+    expect([...LANGUAGES].sort()).toEqual(Object.keys(SYLLABLES));
+    for (const language of LANGUAGES) {
+      const used = new Set<string>();
+      for (const key of TEXTS) {
+        const text = translate(language, key);
+        // The runs the browser keeps together: apart at spaces and after hyphens, not at a slash.
+        for (const run of text.split(/\s+|(?<=-)/)) {
+          const words = run.match(WORD) ?? [];
+          const long = plain(words.join("")).length >= LONG_RUN;
+          for (const word of words) {
+            const letters = plain(word);
+            if (long) {
+              expect(marked(word), `${language} ${key}`).toBe(SYLLABLES[language][letters]);
+              used.add(letters);
+            } else {
+              expect(word, `${language} ${key}: a short run keeps together`).toBe(letters);
+            }
+          }
+        }
+        // No soft hyphen outside a word, and no other invisible place to break (zero-width space, word joiner).
+        expect(text.replace(WORD, ""), `${language} ${key}`).not.toContain(SOFT_HYPHEN);
+        expect(text, `${language} ${key}`).not.toMatch(new RegExp("[\\u200b\\u2060]"));
+      }
+      // Each word of the list stands in the legend's texts.
+      expect([...used].sort(), language).toEqual(Object.keys(SYLLABLES[language]).sort());
+    }
+  });
+
+  it("leaves at least two letters on each side of a break, and the word as it is spelt", () => {
+    for (const [language, list] of Object.entries(SYLLABLES)) {
+      for (const [word, syllables] of Object.entries(list)) {
+        const parts = syllables.split("·");
+        expect(parts.join(""), `${language} ${word}`).toBe(word);
+        expect(parts[0]!.length, `${language} ${word}`).toBeGreaterThanOrEqual(2);
+        expect(parts.at(-1)!.length, `${language} ${word}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it("breaks Niederschlagswahrscheinlichkeit as the spec has it", () => {
+    expect(marked(MESSAGES.de["meteogram.legend.precipitationProbability"])).toBe(
+      "Nie·der·schlags·wahr·schein·lich·keit",
+    );
+  });
+
+  it("lets the browser hyphenate in the page's language and never breaks a word at any letter", () => {
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../src/regions/MeteogramPanel/MeteogramPanel.css"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .map(([, selector, body]) => ({ selector: selector!.trim(), body: body! }))
+      .filter((rule) => rule.selector.includes("meteogram-legend"));
+    const legendRule = rules.find((rule) => rule.selector === ".meteogram-legend");
+    expect(legendRule?.body).toMatch(/(^|[;\s])hyphens:\s*auto;/);
+    expect(legendRule?.body).toMatch(/-webkit-hyphens:\s*auto;/);
+    expect(legendRule?.body).toMatch(/overflow-wrap:\s*normal;/);
+    for (const { selector, body } of rules) {
+      expect(body, selector).not.toMatch(/overflow-wrap:\s*(anywhere|break-word)/);
+      expect(body, selector).not.toMatch(/word-wrap\s*:/);
+      expect(body, selector).not.toMatch(/word-break\s*:/);
+      expect(body, selector).not.toMatch(/hyphens:\s*(manual|none)/);
+    }
+  });
+
+  it("on the page: the legend has the page's language, its texts their soft hyphens", async () => {
+    // The narrowest legend beside the card on the desktop, in German.
+    stubNarrowPage(false);
+    stubCardLeft(120 + 2 * SIDE_LEGEND_GAP);
+    await renderPage("de");
+    await waitFor(() => expect(keys()).toContain("precipitationProbability"));
+    expect(legend()!.style.width).toBe("120px");
+    expect(legend()!.lang).toBe("de");
+    expect(marked(legend()!.querySelector('[data-key="precipitationProbability"] > span')!.textContent)).toBe(
+      "Nie·der·schlags·wahr·schein·lich·keit",
+    );
+    cleanup();
+    vi.restoreAllMocks();
+
+    // The narrow page's card, in French.
+    stubNarrowPage(true);
+    await renderPage("fr");
+    await waitFor(() => expect(keys()).toContain("precipitationProbability"));
+    expect(legend()!.lang).toBe("fr");
+    expect(marked(legend()!.querySelector('[data-key="precipitationProbability"] > span')!.textContent)).toBe(
+      "Pro·ba·bi·li·té de pré·ci·pi·ta·tions",
+    );
   });
 });

@@ -114,7 +114,7 @@ def test_full_run_reproduces_the_committed_catalogue(sources):
 
     result = _run(sources, committed, transport)
 
-    assert len(result) == 47
+    assert len(result) == 46
     assert dump_json(result) == dump_json(committed)
 
 
@@ -196,7 +196,7 @@ def test_probe_retries_without_rejected_quantities(sources):
 
 def test_models_no_longer_in_the_enum_are_removed(sources):
     committed = _committed()
-    enum = [m["id"] for m in committed if m["id"] != "ncep_nam_conus"]
+    enum = [m["id"] for m in committed if m["id"] != "ncep_nbm_conus"]
 
     result = _run(sources, committed, _recorded_api(committed), enum=enum)
 
@@ -393,7 +393,7 @@ def test_probe_points_come_from_the_sources(sources):
 
 
 def test_requests_carry_the_user_agent(sources):
-    assert USER_AGENT.startswith("graupel-gen/0.5.0 ")
+    assert USER_AGENT.startswith("graupel-gen/0.6.0 ")
 
 
 def test_nominal_resolution_from_names():
@@ -408,7 +408,12 @@ def test_nominal_resolution_from_names():
     [
         ("best_match", None),
         ("icon_seamless", None),
-        ("icon_global", "dwd_icon"),
+        # Native ICON grid since 2026-11-30 (REQ-926).
+        ("icon_global", "dwd_icon_global_native"),
+        # New GEM grids since May 2026 (REQ-929).
+        ("cmc_gem_rdps", "cmc_gem_rdps_10km"),
+        ("cmc_gem_gdps", "cmc_gem_gdps_15km"),
+        ("cmc_gem_hrdps", "cmc_gem_hrdps"),
         ("metno_nordic", "metno_nordic_pp"),
         ("ecmwf_ifs", "ecmwf_ifs"),
     ],

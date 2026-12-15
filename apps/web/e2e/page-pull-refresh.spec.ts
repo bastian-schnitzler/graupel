@@ -3,8 +3,8 @@
 /**
  * Pull to refresh on the whole page (REQ-750): on a phone and a tablet, pulling the page down at its top, from the
  * header (the place row) or the day slider, loads the forecast anew as pulling the meteogram does (REQ-638): released
- * after about 64 px one reload with the day slider's box saying "Loading forecast…" with the turning symbol (REQ-737);
- * a shorter pull does nothing. A pull on the meteogram reloads once, as before; a sideways swipe over the days pulls
+ * after about 64 px one reload with "Loading forecast…" and the turning symbol, on a phone in the day slider's box
+ * (REQ-737), on a tablet in the middle of the place row (REQ-955); a shorter pull does nothing. A pull on the meteogram reloads once, as before; a sideways swipe over the days pulls
  * nothing; an open menu or dialog and the tablet's full-screen meteogram are not pulled. The desktop has the refresh button
  * instead (REQ-637).
  */
@@ -46,9 +46,16 @@ test.afterEach(() => {
 
 const chart = (page: Page) => page.locator('[data-region="meteogram"] svg.meteogram-svg-integrated');
 const card = (page: Page) => page.getByTestId("meteogram-card");
-/** The day slider's box over the days: the refresh symbol while pulling, the message while it loads (REQ-737). */
+/**
+ * Phone: the day slider's box over the days, the refresh symbol while pulling, the message while it loads (REQ-737).
+ * Tablet (REQ-955): no box; the symbol while pulling and then the message stand in the middle of the place row.
+ */
 const box = (page: Page) => page.getByTestId("day-slider-loading");
-const icon = (page: Page) => box(page).locator(".day-slider__loading-icon");
+const slot = (page: Page) => page.getByTestId("header-status-slot");
+const pullSymbol = (page: Page, phone: boolean) =>
+  phone ? box(page).locator(".day-slider__loading-icon") : slot(page).getByTestId("loading-status-pull");
+const loadingIcon = (page: Page, phone: boolean) =>
+  phone ? box(page).locator(".day-slider__loading-icon") : page.getByTestId("forecast-loading").getByTestId("loading-status-icon");
 
 async function open(page: Page) {
   await page.goto(APP);
@@ -93,26 +100,33 @@ async function newRequests(page: Page, first: number) {
 
 test.describe("pull to refresh on the whole page (REQ-750)", () => {
   for (const where of ["header", "slider"] as const) {
-    test(`a pull of 80 px at the top of the page, over the ${where}, reloads the forecast`, async ({ page }) => {
+    // REQ-955: on a tablet the symbol and the message stand in the middle of the place row, no box over the days.
+    test(`a pull of 80 px at the top of the page, over the ${where}, reloads the forecast`, async ({ page, deviceClass }) => {
+      const phone = deviceClass === "phone";
       await open(page);
       const first = api.forecasts.length;
       const finger = await pull(page, where, 80);
-      // As on the chart: the box shows the symbol, the chart follows the finger, the browser does not pull itself.
+      // As on the chart: the symbol shows, the chart follows the finger, the browser does not pull itself.
       await expect(card(page)).toHaveAttribute("data-pull", "ready");
-      await expect(box(page)).toBeVisible();
-      await expect(icon(page)).toBeVisible();
+      if (phone) await expect(box(page)).toBeVisible();
+      else await expect(box(page)).toHaveCount(0);
+      await expect(pullSymbol(page, phone)).toBeVisible();
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe("none");
       let release: () => void = () => {};
       api.hold = new Promise((resolve) => (release = resolve));
       await finger.up();
 
-      // The box says "Loading forecast…" with the turning symbol while the forecast loads anew (REQ-737).
+      // "Loading forecast…" with the turning symbol while the forecast loads anew: the box (REQ-737), the place row.
       await expect(page.getByTestId("forecast-loading")).toHaveText("Loading forecast…");
-      await expect(box(page)).toHaveAttribute("data-loading", "");
-      await expect(icon(page)).toBeVisible();
+      await expect(page.getByTestId("forecast-loading")).toHaveCount(1);
+      if (phone) await expect(box(page)).toHaveAttribute("data-loading", "");
+      else await expect(slot(page).getByTestId("forecast-loading")).toBeVisible();
+      await expect(loadingIcon(page, phone)).toBeVisible();
       // The group inside the symbol turns, about the circle's centre (REQ-860).
-      const turn = icon(page).locator(".icon__turn");
-      expect(await turn.evaluate((element) => getComputedStyle(element).animationName)).toBe("day-slider-loading-turn");
+      const turn = loadingIcon(page, phone).locator(".icon__turn");
+      expect(await turn.evaluate((element) => getComputedStyle(element).animationName)).toBe(
+        phone ? "day-slider-loading-turn" : "meteogram-status-turn",
+      );
       await expect(card(page)).not.toHaveAttribute("data-pull");
       api.hold = null;
       release();

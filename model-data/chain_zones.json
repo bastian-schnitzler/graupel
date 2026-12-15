@@ -3,8 +3,8 @@
   "license": "CC-BY-4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
   "attribution": "Contains data derived from Open-Meteo.com (CC BY 4.0, https://open-meteo.com/). Modified: selected, combined and processed by graupel-gen; see meta.sources.",
-  "generated_by": "graupel-gen 0.5.0 regions",
-  "generated_at": "2026-11-11T20:04:35Z",
+  "generated_by": "graupel-gen 0.6.0 regions",
+  "generated_at": "2026-12-12T16:45:30Z",
   "sources": [
    {
     "name": "Natural Earth 10m Admin 0 Countries",
@@ -17,11 +17,11 @@
    },
    {
     "name": "model_catalogue.json",
-    "version": "2026-11-11T19:36:24Z"
+    "version": "2026-12-12T16:24:57Z"
    },
    {
     "name": "model_domains.json",
-    "version": "2026-11-11T19:36:58Z"
+    "version": "2026-12-12T16:25:00Z"
    }
   ]
  },
@@ -51,9 +51,9 @@
     -68.2495,
     12.175
    ],
-   "area_km2": 102254857,
-   "coast_area_km2": 679699,
-   "sea_area_km2": 182050041
+   "area_km2": 102266814,
+   "coast_area_km2": 680284,
+   "sea_area_km2": 182068173
   },
   {
    "id": "icon_eu.ecmwf_ifs~icon_eu.ecmwf_ifs025",
@@ -80,18 +80,20 @@
     21.551,
     44.1275
    ],
-   "area_km2": 15129519,
+   "area_km2": 15129517,
    "coast_area_km2": 468999,
-   "sea_area_km2": 4435048
+   "sea_area_km2": 4435215
   },
   {
-   "id": "ncep_rrfs_conus.ncep_nbm_conus.ecmwf_ifs~ncep_rrfs_conus.ecmwf_ifs025",
+   "id": "ncep_hrrr_conus.ncep_rrfs_conus.ncep_nbm_conus.ecmwf_ifs~ncep_hrrr_conus.ncep_rrfs_conus.ecmwf_ifs025",
    "main_chain_ids": [
+    "ncep_hrrr_conus",
     "ncep_rrfs_conus",
     "ncep_nbm_conus",
     "ecmwf_ifs"
    ],
    "cloud_chain_ids": [
+    "ncep_hrrr_conus",
     "ncep_rrfs_conus",
     "ecmwf_ifs025"
    ],
@@ -135,8 +137,8 @@
     61.2199
    ],
    "area_km2": 7201922,
-   "coast_area_km2": 1709585,
-   "sea_area_km2": 367
+   "coast_area_km2": 1709572,
+   "sea_area_km2": 365
   },
   {
    "id": "cmc_gem_rdps.ecmwf_ifs~cmc_gem_rdps.ecmwf_ifs025",
@@ -162,8 +164,8 @@
     80.1522
    ],
    "area_km2": 2506736,
-   "coast_area_km2": 2713023,
-   "sea_area_km2": 939
+   "coast_area_km2": 2713018,
+   "sea_area_km2": 954
   },
   {
    "id": "meteofrance_arpege_europe.ecmwf_ifs~meteofrance_arpege_europe.ecmwf_ifs025",
@@ -212,8 +214,8 @@
     -65.9838,
     46.2011
    ],
-   "area_km2": 1686379,
-   "coast_area_km2": 132815,
+   "area_km2": 1686380,
+   "coast_area_km2": 132825,
    "sea_area_km2": 1126908
   },
   {
@@ -239,9 +241,9 @@
     126.9997,
     38.6489
    ],
-   "area_km2": 1516529,
-   "coast_area_km2": 1539969,
-   "sea_area_km2": 3908019
+   "area_km2": 1516521,
+   "coast_area_km2": 1539978,
+   "sea_area_km2": 3907957
   },
   {
    "id": "metno_nordic.icon_eu.ecmwf_ifs~icon_eu.ecmwf_ifs025",
@@ -267,8 +269,8 @@
     57.2679
    ],
    "area_km2": 1407043,
-   "coast_area_km2": 537373,
-   "sea_area_km2": 267638
+   "coast_area_km2": 537380,
+   "sea_area_km2": 267646
   },
   {
    "id": "ncep_rrfs_conus.ecmwf_ifs~ncep_rrfs_conus.ecmwf_ifs025",
@@ -291,7 +293,7 @@
    ],
    "area_km2": 917290,
    "coast_area_km2": 0,
-   "sea_area_km2": 3129268
+   "sea_area_km2": 3129267
   },
   {
    "id": "dmi_harmonie_arome_europe.icon_eu.ecmwf_ifs~icon_eu.ecmwf_ifs025",
@@ -320,7 +322,7 @@
    ],
    "area_km2": 708744,
    "coast_area_km2": 176065,
-   "sea_area_km2": 2112293
+   "sea_area_km2": 2112292
   },
   {
    "id": "italia_meteo_arpae_icon_2i.icon_eu.ecmwf_ifs~icon_eu.ecmwf_ifs025",
@@ -428,7 +430,7 @@
     10.844,
     47.6175
    ],
-   "area_km2": 357570,
+   "area_km2": 357577,
    "coast_area_km2": 37822,
    "sea_area_km2": 30
   },
@@ -456,7 +458,7 @@
     51.1867
    ],
    "area_km2": 314058,
-   "coast_area_km2": 492877,
+   "coast_area_km2": 492871,
    "sea_area_km2": 293
   },
   {
@@ -485,7 +487,7 @@
     10.2777,
     47.3425
    ],
-   "area_km2": 239980,
+   "area_km2": 239973,
    "coast_area_km2": 19262,
    "sea_area_km2": 1
   },
@@ -646,9 +648,9 @@
     -36.5689,
     66.2153
    ],
-   "area_km2": 46222,
+   "area_km2": 46176,
    "coast_area_km2": 2602,
-   "sea_area_km2": 312290
+   "sea_area_km2": 312347
   },
   {
    "id": "meteoswiss_icon_ch1.meteoswiss_icon_ch2.ecmwf_ifs~icon_d2.icon_eu.ecmwf_ifs025",
@@ -777,7 +779,7 @@
    ],
    "area_km2": 57,
    "coast_area_km2": 0,
-   "sea_area_km2": 3411548
+   "sea_area_km2": 3411595
   },
   {
    "id": "metno_nordic.cmc_gem_rdps.ecmwf_ifs~cmc_gem_rdps.ecmwf_ifs025",
@@ -878,7 +880,7 @@
    ],
    "area_km2": 0,
    "coast_area_km2": 0,
-   "sea_area_km2": 1449308
+   "sea_area_km2": 1449317
   },
   {
    "id": "dmi_harmonie_arome_europe.meteofrance_arpege_europe.ecmwf_ifs~meteofrance_arpege_europe.ecmwf_ifs025",

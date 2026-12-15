@@ -20,20 +20,34 @@
  * While the chart draws the model headers, the last group starts with an entry for them (REQ-677), "Weather model": a
  * box in the colour of the first header with white letters, "IFS" as an example (REQ-678, DEC-071).
  *
+ * The entry "Thunderstorm" shows both symbols the chart draws for one (REQ-918, the core's REQ-924): the large bolt
+ * alone and the bolt with a cloud, each in its round field as the chart has it, and its text names both ("without /
+ * with clouds").
+ *
  * On a tablet in landscape the card is as wide as the page; there its groups stand in four columns side by side in the
  * legend's order, temperature, precipitation, wind and the time marks last, also without the dew point and the
  * relative humidity (`legendColumns`, REQ-756, REQ-763).
+ *
+ * A long word breaks only at its syllables, with a hyphen (REQ-866): in every language the words of a run of nine letters
+ * or more (from a space or hyphen to the next, words joined by a slash together) carry soft hyphens at their syllables,
+ * the legend has the page's language for the browser's own hyphens, and no word breaks at any letter
+ * (MeteogramPanel.css).
  */
 import {
   DEFAULT_FILL_OPACITY,
+  getMeteogramLayout,
   getSeriesColor,
   getSeriesDashArray,
   getSeriesPreset,
+  isVNode,
   resolveMeteogramTheme,
+  thunderstormIconLayer,
+  toSvgString,
   WIND_ICON_RADIUS_PX,
   type MeteogramInput,
   type MeteogramTheme,
   type MeteogramThemeInput,
+  type ThunderstormSymbol,
 } from "@graupel/meteogram";
 import { useId, useLayoutEffect, useMemo, useState, type ReactNode, type RefObject } from "react";
 import { useI18n, type MessageKey } from "../../i18n/index.ts";
@@ -469,6 +483,36 @@ function Bars(props: { fill: string; stroke?: string; opacity?: number }) {
   );
 }
 
+/**
+ * The symbols of a thunderstorm in the legend's entry, left to right (REQ-918): the large bolt alone (a thunderstorm
+ * without clouds), then the bolt with a cloud (with clouds or precipitation), as the chart draws them since REQ-924.
+ */
+export const THUNDERSTORM_SYMBOLS: readonly ThunderstormSymbol[] = ["bolt", "cloud"];
+
+/** Radius of the round field of a thunderstorm symbol in the chart (viewBox units at scale 1). */
+const THUNDERSTORM_FIELD_RADIUS = 8;
+
+/** The chart's layout at scale 1: the symbol in viewBox units, scaled by the swatch. */
+const UNSCALED_LAYOUT = getMeteogramLayout({ mode: "embedded", width: 1000, viewBoxHeight: 1000 });
+
+/**
+ * The round field of a thunderstorm symbol with its glyph, exactly as the chart draws it (`thunderstormIconLayer` of
+ * @graupel/meteogram, with the chart's theme), around the origin: SVG markup of the field and the glyph.
+ */
+export function thunderstormSymbolMarkup(symbol: ThunderstormSymbol, theme: MeteogramTheme): string {
+  const [icon] = thunderstormIconLayer({
+    icons: [{ id: symbol, start: 0, end: 1, center: 0, code: 95, symbol }],
+    top: 0,
+    getX: () => 0,
+    layout: UNSCALED_LAYOUT,
+    instance: "embedded",
+    theme,
+  });
+  // The icon's group holds the group scaled to the chart, which holds the field and the glyph.
+  const scaled = icon?.children.find(isVNode);
+  return (scaled?.children ?? []).map((child) => toSvgString(child)).join("");
+}
+
 /** The model header entry's box (REQ-677): its colour and letters. */
 interface HeaderSwatch {
   color: string;
@@ -549,25 +593,20 @@ function swatch(key: LegendKey, theme: MeteogramTheme, now: NowLineStyle | null,
         </g>
       );
     }
-    case "thunderstorm":
-      return (
-        <g transform={`translate(${SWATCH_WIDTH / 2} ${MIDDLE})`}>
-          <circle
-            r={MIDDLE - 0.5}
-            fill={theme.thunderstormIcon.background}
-            stroke={theme.thunderstormIcon.outline}
-            strokeWidth={0.6}
-          />
-          <path
-            d="M0.8 -3.6 L-1.4 0.3 H1.4 L-0.8 3.9"
-            fill="none"
-            stroke={theme.thunderstormIcon.glyph}
-            strokeWidth={1.1}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </g>
-      );
+    case "thunderstorm": {
+      // Both symbols side by side, each in its round field as tall as the swatch (REQ-918): the bolt alone on the
+      // left, the bolt with a cloud on the right, in the order the text names them.
+      const radius = MIDDLE - 0.5;
+      const scale = radius / THUNDERSTORM_FIELD_RADIUS;
+      return THUNDERSTORM_SYMBOLS.map((symbol, index) => (
+        <g
+          key={symbol}
+          data-thunderstorm-symbol={symbol}
+          transform={`translate(${index === 0 ? radius : SWATCH_WIDTH - radius} ${MIDDLE}) scale(${scale})`}
+          dangerouslySetInnerHTML={{ __html: thunderstormSymbolMarkup(symbol, theme) }}
+        />
+      ));
+    }
     case "daylight":
       return (
         <rect
@@ -678,7 +717,7 @@ export function MeteogramLegend({
   chain = NO_CHAIN,
   onClose,
 }: MeteogramLegendProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const titleId = useId();
   const resolved = useMemo(() => resolveMeteogramTheme(theme), [theme]);
   const header = useMemo(() => headerSwatch(drawn.header, chain, resolved), [drawn.header, chain, resolved]);
@@ -708,6 +747,8 @@ export function MeteogramLegend({
   return (
     <aside
       className={`meteogram-legend meteogram-legend--${variant}${modifier}`}
+      // The page's language, for the browser's own hyphens (REQ-866).
+      lang={language}
       aria-labelledby={titleId}
       style={width !== undefined ? { width } : undefined}
       data-testid="meteogram-legend"

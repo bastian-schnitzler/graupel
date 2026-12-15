@@ -243,7 +243,8 @@ export interface AreaScaleOptions {
 
 /**
  * Share of the plot height (between the paddings) the data of an axis may use
- * so that it stays below the wind arrows of the area (REQ-590).
+ * so that it stays below the wind arrows of the area (REQ-590). The wind axis
+ * has no top padding (REQ-949): the share refers to the whole area height.
  */
 function arrowFill(
   preset: AxisPreset,

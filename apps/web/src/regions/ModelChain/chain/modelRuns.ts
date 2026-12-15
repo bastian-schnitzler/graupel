@@ -92,7 +92,11 @@ export function isEnsembleStale(info: ModelHorizon): boolean {
   return !!mainInit && Date.parse(mainInit) - Date.parse(ensemble.run_init_time) > STALE_ENSEMBLE_AFTER_MS;
 }
 
-/** The main run(s), newest first (split when Open-Meteo mixes runs), and the ensemble behind the probability. */
+/**
+ * The main run(s), newest first (split when Open-Meteo mixes runs), and the ensemble behind the probability. A run of
+ * a series that mixes models names its model first, e.g. "ICON-D2-RUC, 27 h run, until …" and then "ICON-D2, 48 h
+ * run, … – …" (REQ-930); model names stay the same in every language.
+ */
 export function describeRuns(info: ModelHorizon, { t, time }: RunTexts): RunLines {
   const end = dataEnd(info);
   const main: RunLine[] = info.runs.map((run, index) => {
@@ -102,7 +106,7 @@ export function describeRuns(info: ModelHorizon, { t, time }: RunTexts): RunLine
         ? t("modelChain.runs.until", { time: time(until) })
         : t("modelChain.runs.span", { from: time(run.valid_from), until: time(until) });
     const length = run.run_length_hours != null ? t("modelChain.runs.length", { hours: run.run_length_hours }) : null;
-    return { run: time(run.run_init_time), detail: [length, span].filter(Boolean).join(", ") };
+    return { run: time(run.run_init_time), detail: [run.model_name, length, span].filter(Boolean).join(", ") };
   });
   if (main.length === 0 && info.runInit) {
     main.push({ run: time(info.runInit), detail: t("modelChain.runs.until", { time: time(end) }) });
@@ -141,13 +145,38 @@ export function describeRuns(info: ModelHorizon, { t, time }: RunTexts): RunLine
 
 /**
  * Paragraphs explaining the line "Max (from now)": catalogue horizon against the hours the run(s) still deliver from
- * now, and why an older run completes a series.
+ * now, and why an older run completes a series, or which model's runs deliver which hours when a series begins with a
+ * rapid update cycle (REQ-930).
  */
 export function describeHorizon(info: ModelHorizon, { t, time }: RunTexts): string[] {
   const { catalogueHours: catalogue, availableHours: available, start } = info;
   const paragraphs = [t("modelChain.horizon.intro", { available, catalogue })];
   const end = dataEnd(info);
   const [newest, ...earlier] = info.runs;
+
+  // REQ-930: the series begins with a rapid update cycle (ICON-D2-RUC), the model's own runs follow.
+  if (newest?.model_name && earlier.some((run) => run.model_name && run.model_name !== newest.model_name)) {
+    paragraphs.push(
+      t("modelChain.horizon.rapid", {
+        model: earlier[0]?.model_name ?? "",
+        rapid: newest.model_name,
+        run: time(newest.run_init_time),
+        end: time(newest.valid_until ?? end),
+      }),
+    );
+    for (const run of earlier) {
+      paragraphs.push(
+        t("modelChain.horizon.rapidThen", {
+          model: run.model_name ?? "",
+          run: time(run.run_init_time),
+          from: time(run.valid_from),
+          until: time(run.valid_until ?? end),
+        }),
+      );
+    }
+    paragraphs.push(t("modelChain.horizon.together", { available, now: time(start) }));
+    return paragraphs;
+  }
 
   if (newest && earlier.length > 0) {
     const newestEnd = newest.valid_until ?? end;

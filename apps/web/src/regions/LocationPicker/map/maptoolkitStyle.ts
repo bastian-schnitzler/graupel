@@ -136,7 +136,10 @@ export function correctAttribution(style: StyleSpecification): StyleSpecificatio
 /** Label layers whose features can be picked as named places. */
 export const PICK_SOURCES = new Set(["place_label", "water_label", "poi_label"]);
 
-/** The named place of a label feature, or `null` when it is not a pickable place. */
+/**
+ * The named place of a label feature, or `null` when it is not a pickable place. Its elevation from the map data only
+ * stands in when the elevation API has none (REQ-952): like every place it gets the one at its coordinates.
+ */
 export function featurePlace(feature: MapGeoJSONFeature): Place | null {
   const p = feature.properties as Record<string, unknown> | null;
   if (
@@ -156,7 +159,7 @@ export function featurePlace(feature: MapGeoJSONFeature): Place | null {
     name,
     lat,
     lon,
-    ...(Number.isFinite(elevation) && elevation >= -500 && elevation <= 9000 ? { elevation } : {}),
+    ...(Number.isFinite(elevation) && elevation >= -500 && elevation <= 9000 ? { fallbackElevation: elevation } : {}),
   };
 }
 

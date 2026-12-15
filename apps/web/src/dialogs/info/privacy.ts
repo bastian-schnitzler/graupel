@@ -24,12 +24,18 @@
  * - Maptoolkit privacy: Toursprung GmbH, Vienna; truncated IP addresses, logs at most 15 days, hosted in the EU,
  *   Cloudflare CDN with standard contractual clauses: https://www.maptoolkit.org/privacy
  * - OpenTopoMap (no separate privacy policy found): https://opentopomap.org/about
+ * - Avalanche report (REQ-921, only with the button on): static.avalanche.report collects the bulletins of the EAWS
+ *   services for the EAWS map; avalanche.report is the website of the avalanche warning services of the European
+ *   Region Tyrol–South Tyrol–Trentino (project ALBINA, source gitlab.com/albina-euregio/albina-website, whose
+ *   configuration links the privacy policy at /more/privacy). Checked in a browser on 2026-12-01 (TASK-486): controller
+ *   the Office of the Tyrolean Provincial Government, Innsbruck; host World-Direct eBusiness solutions GmbH, Sistrans;
+ *   IP addresses kept for 31 days at most.
  */
 import type { HostingProvider, MapProvider } from "../../config/index.ts";
 import type { MessageKey } from "../../i18n/index.ts";
 
 /** Date of the current version of the privacy policy (ISO date), shown as "Last updated". */
-export const PRIVACY_UPDATED = "2026-11-10";
+export const PRIVACY_UPDATED = "2026-12-01";
 
 export interface PrivacyLink {
   label: MessageKey;
@@ -62,6 +68,11 @@ export const HOSTING: Readonly<
 
 export const OPEN_METEO_LINKS: readonly PrivacyLink[] = [
   { label: "privacy.weather.link", href: "https://open-meteo.com/en/terms" },
+];
+
+/** Privacy policy of the server of the avalanche bulletins (REQ-921). */
+export const AVALANCHE_LINKS: readonly PrivacyLink[] = [
+  { label: "privacy.avalanche.link", href: "https://avalanche.report/more/privacy" },
 ];
 
 /** Description and link of each map provider; all are shown, whichever is chosen (REQ-493). */

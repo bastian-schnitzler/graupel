@@ -1,0 +1,76 @@
+/* SPDX-FileCopyrightText: 2026 Bastian Schnitzler */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * Switch dialog of a weather chain model (REQ-933): a narrow dialog like the rename popup (REQ-862), the label over the
+ * dropdown at full width, below them "Cancel" and "Apply" at the right, Apply in the accent colour.
+ */
+.dialog.switch-dialog {
+  width: min(28rem, calc(100vw - 2 * (var(--space-4) + var(--safe-area-x))));
+}
+
+.switch-dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.switch-dialog__label {
+  color: var(--color-text);
+}
+
+/* At least 16 px (REQ-578): Safari on the iPhone zooms into a focused field with smaller text. */
+.switch-dialog__select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: max(var(--font-size-md), 16px);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+}
+
+.switch-dialog__select:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.switch-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.switch-dialog__button {
+  min-width: 5.5rem;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.switch-dialog__button--ok {
+  color: var(--color-accent-contrast);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+@media (hover: hover) {
+  .switch-dialog__button:hover {
+    background: var(--color-surface-muted);
+  }
+
+  .switch-dialog__button--ok:hover {
+    background: var(--color-accent);
+    filter: brightness(1.1);
+  }
+}

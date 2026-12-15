@@ -81,5 +81,10 @@ export default defineConfig({
   // 4173 belegt die Demo des Meteogramm-Kerns, 4174 der Model Domain Viewer (playwright.config.ts).
   preview: { port: 4175, strictPort: true },
   // MapLibre (Maptoolkit-Karte) ist ein eigener, erst beim Öffnen der Karte geladener Chunk von gut 1 MB.
-  build: { chunkSizeWarningLimit: 1100 },
+  // Die Gebietsgrenzen der Lawinenwarndienste (REQ-921) bleiben eigene Dateien, auch die kleinen: Sie werden nur bei
+  // eingeschaltetem Lawinenbericht-Knopf geladen und gehören nicht ins Bundle.
+  build: {
+    chunkSizeWarningLimit: 1100,
+    assetsInlineLimit: (file: string) => (/avalanche-regions-[^/]*\.json$/.test(file) ? false : undefined),
+  },
 });

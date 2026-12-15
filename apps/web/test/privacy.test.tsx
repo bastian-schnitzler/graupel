@@ -14,7 +14,7 @@ import {
 } from "../src/config/index.ts";
 import { PrivacyPanel } from "../src/dialogs/info/PrivacyPanel.tsx";
 import { HOSTING, MAP_PROVIDERS, PRIVACY_UPDATED } from "../src/dialogs/info/privacy.ts";
-import { I18nProvider, LANGUAGES, MESSAGES, translate, type Language } from "../src/i18n/index.ts";
+import { I18nProvider, LANGUAGES, MESSAGES, translate, type Language, type MessageKey } from "../src/i18n/index.ts";
 
 beforeEach(() => window.localStorage.clear());
 afterEach(() => {
@@ -30,7 +30,7 @@ const TLDS = ["at", "ch", "fr", "it", "eu"] as const;
 const NAME = "Bastian Schnitzler";
 const EMAIL = "baschni@gmx.de";
 
-const SECTIONS = ["controller", "hosting", "weather", "map", "location", "storage", "rights", "switzerland"];
+const SECTIONS = ["controller", "hosting", "weather", "map", "avalanche", "location", "storage", "rights", "switzerland"];
 
 function setup({
   language = "en",
@@ -63,18 +63,30 @@ const section = (id: string) => {
 };
 
 describe("privacy policy", () => {
+  it.each(LANGUAGES)("names the server of the avalanche bulletins, only with the button on, without coordinates (REQ-921): %s", (language) => {
+    setup({ language });
+    const t = (key: MessageKey) => translate(language, key);
+    const avalanche = section("avalanche");
+    expect(avalanche.querySelector("h4")?.textContent).toBe(t("privacy.avalanche.title"));
+    expect(avalanche.textContent).toContain("static.avalanche.report");
+    expect(avalanche.textContent).toContain(t("privacy.avalanche.regions"));
+    expect(avalanche.textContent).toContain(t("privacy.avalanche.basis"));
+    expect(within(avalanche).getByRole("link").getAttribute("href")).toBe("https://avalanche.report/more/privacy");
+  });
+
   it("renders the date and every section with its heading, without a title repeating the tab (REQ-484)", () => {
     setup();
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Privacy policy" })).toBeNull();
-    expect(screen.getByText("Last updated: 10 November 2026")).toBeTruthy();
-    expect(PRIVACY_UPDATED).toBe("2026-11-10");
+    expect(screen.getByText("Last updated: 1 December 2026")).toBeTruthy();
+    expect(PRIVACY_UPDATED).toBe("2026-12-01");
     const headings = screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
     expect(headings).toEqual([
       "Controller",
       "Hosting on GitHub Pages",
       "Weather data from Open-Meteo",
       "Map",
+      "Avalanche report",
       "Location and IP address",
       "Storage in your browser",
       "Your rights",

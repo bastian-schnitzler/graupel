@@ -69,7 +69,7 @@ test("REQ-822: loads data, map, chains and licenses under /graupel/ without 404;
   expect(local.filter((path) => !path.startsWith(BASE))).toEqual([]);
 
   // Map: the regional domains are drawn.
-  await expect(page.locator("#list .model")).toHaveCount(47);
+  await expect(page.locator("#list .model")).toHaveCount(46); // without NAM (REQ-931)
   expect(await page.locator(".leaflet-overlay-pane path").count()).toBeGreaterThan(0);
 
   // Chains.

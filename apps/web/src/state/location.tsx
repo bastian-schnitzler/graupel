@@ -32,7 +32,7 @@ import {
 import { useT } from "../i18n/index.ts";
 import { DEFAULT_START_LOCATION, startLocationChoice, type StartLocationChoice } from "./displaySettings.ts";
 import { readStoredFavorites } from "./favorites.ts";
-import { GPS_PLACE_NAMES, isPlace, keptPlace, samePlace, toPlace } from "./place.ts";
+import { GPS_PLACE_NAMES, fromStoredPlace, isPlace, keptPlace, samePlace, toPlace, toStoredPlace } from "./place.ts";
 
 /** `localStorage` key of the place shown last (REQ-599); not part of the settings file. */
 export const LAST_PLACE_STORAGE_KEY = "graupel.lastPlace";
@@ -40,13 +40,15 @@ export const LAST_PLACE_STORAGE_KEY = "graupel.lastPlace";
 /**
  * The place shown last in this browser, or `null` without one (also when storage is unavailable or invalid). A
  * position found by "Current location" comes without its name (`keptPlace`, REQ-765): it is shown by its coordinates.
+ * An elevation stored without the mark of REQ-952 is only the stand-in (`fromStoredPlace`): the elevation API is asked
+ * again.
  */
 export function readLastPlace(): Place | null {
   try {
     const text = window.localStorage.getItem(LAST_PLACE_STORAGE_KEY);
     if (text === null) return null;
     const value: unknown = JSON.parse(text);
-    return isPlace(value) ? keptPlace(value) : null;
+    return isPlace(value) ? keptPlace(fromStoredPlace(value)) : null;
   } catch {
     return null;
   }
@@ -55,7 +57,7 @@ export function readLastPlace(): Place | null {
 /** Remembers the place shown, for the start choice "last" (REQ-599); without storage it is not remembered. */
 export function rememberPlace(place: Place): void {
   try {
-    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(toPlace(place)));
+    window.localStorage.setItem(LAST_PLACE_STORAGE_KEY, JSON.stringify(toStoredPlace(toPlace(place))));
   } catch {
     // Private mode or blocked storage: the next visit starts as on a first one.
   }

@@ -13,7 +13,9 @@
  * a box in the first model's header colour with its first letters (up to three) in white (REQ-677, REQ-678, DEC-071); then come now, sunrise and
  * sunset, daylight (REQ-679). On a tablet in landscape the card is as wide as the page, its groups always in four
  * columns, with or without the dew point and the relative humidity, in the legend's order: temperature,
- * precipitation, wind, time marks (REQ-756, REQ-763); upright it keeps the phone's two columns (REQ-756).
+ * precipitation, wind, time marks (REQ-756, REQ-763); upright it keeps the phone's two columns (REQ-756). In every
+ * language a line of the legend ends only between words or at a syllable with a hyphen, nowhere inside a word, also in
+ * the narrowest legend beside the meteogram (REQ-866).
  */
 import { devices } from "@playwright/test";
 import { expect, test, type Page, ownDevice } from "./fixtures.ts";
@@ -51,8 +53,15 @@ async function open(page: Page) {
   await expect(chart(page)).toBeVisible();
 }
 
-/** Labels of the legend's entries in order (without the model header's letters in its symbol, REQ-677). */
-const entries = (page: Page) => legend(page).locator("li > span").allTextContents();
+/** The soft hyphen: where a long word of the legend may break, with a hyphen (REQ-866). */
+const SOFT_HYPHEN = String.fromCharCode(0xad);
+
+/**
+ * Labels of the legend's entries in order (without the model header's letters in its symbol, REQ-677), as they read:
+ * without their soft hyphens.
+ */
+const entries = async (page: Page) =>
+  (await legend(page).locator("li > span").allTextContents()).map((text) => text.replaceAll(SOFT_HYPHEN, ""));
 
 test.describe("desktop", () => {
   test.use({ viewport: WIDE });
@@ -699,7 +708,10 @@ test.describe("last group with the sun times (REQ-679)", () => {
       .evaluate((list) => ({
         id: list.getAttribute("data-group"),
         keys: [...list.querySelectorAll("li")].map((item) => item.getAttribute("data-key")),
-        labels: [...list.querySelectorAll("li > span")].map((label) => label.textContent),
+        // As they read, without their soft hyphens (REQ-866).
+        labels: [...list.querySelectorAll("li > span")].map((label) =>
+          (label.textContent ?? "").replaceAll(String.fromCharCode(0xad), ""),
+        ),
         letters: list.querySelector('[data-key="modelHeader"] svg text')?.textContent,
       }));
 
@@ -891,5 +903,156 @@ test.describe("tablet in landscape (REQ-756, REQ-763)", () => {
     expect(turned).toEqual(upright.map((id) => [id]));
     await page.setViewportSize(ipad(true).viewport);
     await expect(legend(page)).toHaveAttribute("data-columns", "4");
+  });
+});
+
+/** The website's languages (REQ-866 checks the legend in each). */
+const LANGUAGES = ["cs", "da", "de", "en", "fr", "it", "nl", "sl"] as const;
+
+/** A text of the legend as it stands on screen: the text, and its lines with "-" where a soft hyphen broke it. */
+interface TextLines {
+  text: string;
+  lines: string[];
+}
+
+/**
+ * How the legend's texts (its title and every entry) break into lines (REQ-866), and what is wrong with them: a line
+ * that ends inside a word without a hyphen, or a letter outside the entry's box (a word too long for it). A line may end
+ * at a space, after a hyphen or a slash, or at a soft hyphen, where the browser draws a hyphen.
+ */
+const legendLines = (page: Page) =>
+  legend(page).evaluate((root) => {
+    const soft = String.fromCharCode(0xad);
+    const texts: TextLines[] = [];
+    const wrong: string[] = [];
+    for (const element of root.querySelectorAll<HTMLElement>("li > span, h2.meteogram-legend__title")) {
+      const box = (element.closest("li") ?? element).getBoundingClientRect();
+      const text = (element.textContent ?? "").replaceAll(soft, "");
+      // Each character with where it is drawn; a soft hyphen only where it broke the line, as a hyphen.
+      const chars: { char: string; rect: DOMRect | null }[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const data = (node as Text).data;
+        for (let index = 0; index < data.length; index++) {
+          range.setStart(node, index);
+          range.setEnd(node, index + 1);
+          // The last box drawn: right after a soft hyphen's break the range also covers the hyphen on the line before.
+          const drawn = [...range.getClientRects()].filter((rect) => rect.width > 0);
+          chars.push({ char: data[index]!, rect: drawn.at(-1) ?? null });
+        }
+      }
+      const lines = [""];
+      let last = -1;
+      for (const [index, { char, rect }] of chars.entries()) {
+        if (!rect) continue;
+        const before = chars[last]?.rect;
+        if (before && rect.top > before.top + before.height / 2) {
+          // A new line: the characters from the last one drawn up to here must hold a place to break.
+          const between = chars
+            .slice(last, index)
+            .map((entry) => entry.char)
+            .join("");
+          if (!/[\s/-]/.test(between) && !between.includes(soft)) {
+            wrong.push(`${text}: breaks inside a word at "${lines.at(-1)}|"`);
+          }
+          lines.push("");
+        }
+        if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5) {
+          wrong.push(`${text}: "${char}" stands outside its box`);
+        }
+        lines[lines.length - 1] += char === soft ? "-" : char;
+        last = index;
+      }
+      texts.push({ text, lines: lines.map((line) => line.trim()) });
+    }
+    return { texts, wrong };
+  });
+
+/** Shows the page in `language` (stored as the user's choice) and waits for the legend in it. */
+async function showIn(page: Page, language: (typeof LANGUAGES)[number]) {
+  await page.evaluate((code) => window.localStorage.setItem("graupel.language", code), language);
+  await page.reload();
+  await expect(chart(page)).toBeVisible();
+  await expect(legend(page)).toHaveAttribute("lang", language);
+  await expect(legend(page).locator('[data-key="daylight"]')).toBeVisible();
+}
+
+test.describe("long words break only at their syllables (REQ-866)", () => {
+  test.beforeEach(async ({ page }) => {
+    // All entries but snow and thunderstorm: also dew point, relative humidity and the sun times.
+    await withSunTimes(page);
+    await withLines(page, true, true);
+  });
+
+  test("no entry breaks inside a word without a hyphen, nor stands out of its box, in every language", async ({
+    page,
+    deviceClass,
+  }) => {
+    await open(page);
+    await expect(legend(page)).toBeVisible();
+    for (const language of LANGUAGES) {
+      await showIn(page, language);
+      await legend(page).screenshot({ path: test.info().outputPath(`long-words-${deviceClass}-${language}.png`) });
+      const { wrong } = await legendLines(page);
+      expect(wrong, `${deviceClass}, ${language}`).toEqual([]);
+    }
+  });
+
+  test.describe("desktop, the narrowest legend beside the meteogram", () => {
+    /**
+     * The narrowest window with the legend beside the meteogram: there it is as narrow as it gets (120 px wide, 72 px
+     * for its texts). Between 1720 px (a card above the meteogram) and 1920 px (beside it), found by halving.
+     */
+    async function narrowestSide(page: Page) {
+      const settle = () =>
+        page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      let card = 1720;
+      let side = WIDE.width;
+      while (side - card > 1) {
+        const width = Math.floor((card + side) / 2);
+        await page.setViewportSize({ width, height: WIDE.height });
+        await settle();
+        if ((await legend(page).getAttribute("data-variant")) === "side") side = width;
+        else card = width;
+      }
+      await page.setViewportSize({ width: side, height: WIDE.height });
+      await expect(legend(page)).toHaveAttribute("data-variant", "side");
+      return side;
+    }
+
+    test("no text breaks inside a word without a hyphen in every language; German at its syllables", async ({
+      page,
+    }) => {
+      await page.setViewportSize(WIDE);
+      await open(page);
+      const width = await narrowestSide(page);
+      for (const language of LANGUAGES) {
+        await showIn(page, language);
+        await expect(legend(page)).toHaveAttribute("data-variant", "side");
+        expect((await legend(page).boundingBox())!.width, `${width} px`).toBeLessThan(124);
+        await legend(page).screenshot({ path: test.info().outputPath(`narrowest-${language}.png`) });
+        const { texts, wrong } = await legendLines(page);
+        expect(wrong, language).toEqual([]);
+        if (language === "de") {
+          // Niederschlagswahrscheinlichkeit is wider than the legend: it breaks at its syllables, each line with a
+          // hyphen (the bug of REQ-866: "wahrscheinlichk" / "eit").
+          const probability = texts.find((entry) => entry.text === "Niederschlagswahrscheinlichkeit")!;
+          expect(probability.lines.length).toBeGreaterThan(1);
+          for (const line of probability.lines.slice(0, -1)) expect(line).toMatch(/-$/);
+          expect(probability.lines.join("").replaceAll("-", "")).toBe("Niederschlagswahrscheinlichkeit");
+          // Each line holds whole syllables: it starts and ends where one does.
+          const syllables = ["Nie", "der", "schlags", "wahr", "schein", "lich", "keit"];
+          const ends = syllables.map((_, index) => syllables.slice(0, index + 1).join("").length);
+          for (const line of probability.lines) {
+            const part = line.replace(/-$/, "");
+            const start = syllables.join("").indexOf(part);
+            expect([0, ...ends], line).toContain(start);
+            expect(ends, line).toContain(start + part.length);
+          }
+          await expect(legend(page)).toHaveScreenshot("legend-desktop-narrowest-de.png", { maxDiffPixelRatio: 0.002 });
+        }
+      }
+    });
   });
 });

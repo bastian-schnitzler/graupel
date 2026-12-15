@@ -168,9 +168,12 @@ const TEMPERATURE_AXIS: AxisPreset = {
   spreadFloor: temperatureSpreadFloor,
 };
 
+// The axis spans the whole area height, its maximum at the top edge (REQ-949), so the guide line at half the maximum
+// (REQ-653) lies in the middle of the area. `arrowClearance` keeps the curves below the wind arrows instead of a top
+// padding: the maximum is the smallest step whose highest curve stays below the arrows' lower edge (REQ-590).
 const WIND_AXIS: AxisPreset = {
   scope: "visible",
-  paddingTop: 25,
+  paddingTop: 0,
   paddingBottom: 0,
   minLabelOffset: 2,
   zeroBasedMax: (max, fill) =>

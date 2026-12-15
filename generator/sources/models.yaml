@@ -16,6 +16,10 @@
 #   meta_path           Pfad unter /data/{path}/static/meta.json, wenn er von
 #                       der Modell-ID abweicht (Katalogfeld meta_path).
 #                       Seamless-Blends und best_match haben keinen.
+#   grid_meta_path      Pfad, dessen meta.json das Gitter-Rechteck (BBOX) für
+#                       graupel-gen domains liefert, wenn meta_path keines hat
+#                       (ICON auf dem nativen Gitter, REQ-769); ohne Angabe
+#                       meta_path. Kein Katalogfeld.
 #   ensemble_meta_path  Ensemble hinter precipitation_probability
 #                       (Katalogfeld ensemble_meta_path).
 #   probe_point         [lat, lon] für die Katalog-Probe, innerhalb des
@@ -45,6 +49,8 @@ excluded_models:
   - kma_seamless
   - kma_ldps
   - kma_gdps
+  # NAM: Open-Meteo führt keine neuen Läufe mehr (REQ-931).
+  - ncep_nam_conus
 
 # RRFS fehlt im OpenAPI-forecast.yml, die Forecast-API liefert es (REQ-768).
 extra_models:
@@ -147,15 +153,15 @@ models:
     active: true
     meta_path: ncep_gfs013
     ensemble_meta_path: ncep_gefs05
-  # Open-Meteo stellt HRRR am 2026-11-30 ein; Nachfolger ist RRFS (REQ-768).
-  # Im Katalog, aber in keiner Kette.
+  # Open-Meteo führt HRRR weiter (REQ-931); NOAA stellt es erst mit RRFSv2 ein,
+  # ein Datum gibt es nicht. RRFS ist ein eigenes Modell (REQ-768).
   ncep_hrrr_conus:
     name: "HRRR Conus"
     documentation_url: "https://rapidrefresh.noaa.gov/hrrr/"
     provider: "NOAA"
     region: "North America"
     spatial_resolution_km: 3.0
-    active: false
+    active: true
     probe_point: [40.7, -74.0]
   ncep_rrfs_conus:
     name: "NCEP RRFS Conus"
@@ -171,14 +177,6 @@ models:
     provider: "NOAA"
     region: "North America"
     spatial_resolution_km: 2.5
-    active: true
-    probe_point: [40.7, -74.0]
-  ncep_nam_conus:
-    name: "NAM Conus"
-    documentation_url: "https://www.emc.ncep.noaa.gov/emc/pages/numerical_forecast_systems/nam.php"
-    provider: "NOAA"
-    region: "North America"
-    spatial_resolution_km: 12.0
     active: true
     probe_point: [40.7, -74.0]
   ncep_aigfs025:
@@ -233,7 +231,10 @@ models:
     region: "Global"
     spatial_resolution_km: 13.0
     active: true
-    meta_path: dwd_icon
+    # Wie ICON-EU seit 30.11.2026 vom nativen Gitter (REQ-926); dwd_icon
+    # bleibt auf dem letzten Lauf des Lat-Lon-Gitters stehen (30.11. 12 UTC).
+    meta_path: dwd_icon_global_native
+    grid_meta_path: dwd_icon
     ensemble_meta_path: dwd_icon_global_eps_native
   icon_eu:
     name: "ICON-EU"
@@ -242,7 +243,10 @@ models:
     region: "Europe"
     spatial_resolution_km: 7.0
     active: true
-    meta_path: dwd_icon_eu
+    # Seit 30.11.2026 liefert Open-Meteo ICON-EU vom nativen Gitter (REQ-769);
+    # dwd_icon_eu bleibt auf dem letzten Lauf des Lat-Lon-Gitters stehen.
+    meta_path: dwd_icon_eu_native
+    grid_meta_path: dwd_icon_eu
     ensemble_meta_path: dwd_icon_eu_eps_native
   icon_d2:
     name: "ICON-D2"
@@ -251,7 +255,9 @@ models:
     region: "Central Europe"
     spatial_resolution_km: 2.2
     active: true
-    meta_path: dwd_icon_d2
+    # Wie ICON-EU seit 30.11.2026 vom nativen Gitter (REQ-769).
+    meta_path: dwd_icon_d2_native
+    grid_meta_path: dwd_icon_d2
     ensemble_meta_path: dwd_icon_d2_eps_native
   cmc_gem_seamless:
     name: "GEM Seamless"
@@ -268,6 +274,10 @@ models:
     region: "Global"
     spatial_resolution_km: 15.0
     active: true
+    # ECCC hat den alten GDPS-Pfad im Mai 2026 eingestellt; cmc_gem_gdps
+    # bleibt auf dem Lauf vom 26.05.2026 00 UTC stehen, die laufenden Läufe
+    # stehen unter cmc_gem_gdps_15km (REQ-929). Gitter global wie bisher.
+    meta_path: cmc_gem_gdps_15km
     ensemble_meta_path: cmc_gem_geps
     probe_point: [45.5, -73.6]
   cmc_gem_rdps:
@@ -277,6 +287,12 @@ models:
     region: "North America"
     spatial_resolution_km: 10.0
     active: true
+    # Seit Mai 2026 rotiertes Gitter (REQ-929); cmc_gem_rdps (polar-
+    # stereografisch) bleibt auf dem Lauf vom 26.05.2026 06 UTC stehen. Die
+    # BBOX von cmc_gem_rdps_10km nennt Länge und Breite des ersten und letzten
+    # Gitterpunkts; graupel-gen domains liest sie richtig, daher kein
+    # grid_meta_path. Gebiet seit TASK-477 das Rechteck dieses Gitters.
+    meta_path: cmc_gem_rdps_10km
     probe_point: [45.5, -73.6]
   cmc_gem_hrdps:
     name: "GEM HRDPS Continental"

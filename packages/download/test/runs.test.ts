@@ -121,7 +121,7 @@ describe("run segments (test_forecast_archive_and_handover.py)", () => {
     const api = fakeOpenMeteo({
       forecast: fullForecast,
       meta: {
-        dwd_icon_eu: {
+        dwd_icon_eu_native: {
           last_run_initialisation_time: seconds(metaInit),
           last_run_availability_time: seconds(metaInit),
           data_end_time: seconds(metaInit + metaRunHours * HOUR_MS),
@@ -194,9 +194,11 @@ describe("run segments (test_forecast_archive_and_handover.py)", () => {
   });
 });
 
-// REQ-768: Open-Meteo ends HRRR on 2026-11-30; RRFS (84 h every 6 h) leads the chains of the USA.
-describe("RRFS in the USA (REQ-768)", () => {
+// REQ-768: RRFS (84 h every 6 h); REQ-937: in the USA HRRR (hourly runs) comes first, outside the regions RRFS
+// leads the domain fallback (e.g. northern Mexico).
+describe("RRFS in North America (REQ-768, REQ-937)", () => {
   const CHICAGO = { name: "Chicago", latitude: 41.878, longitude: -87.63 };
+  const MONTERREY = { name: "Monterrey", latitude: 25.67, longitude: -100.31 };
   /** The newest RRFS run (06 UTC) is still being written and ends after 5 h; the 00 UTC run delivers the rest. */
   const newestInit = NOW_HOUR - 6 * HOUR_MS;
   const olderInit = newestInit - 6 * HOUR_MS;
@@ -219,7 +221,7 @@ describe("RRFS in the USA (REQ-768)", () => {
           : json({ error: true, reason: "Run not available" }, 400),
     });
 
-  it("resolves Chicago's chain to RRFS and downloads it with its run segments", async () => {
+  it("resolves Chicago's chain to HRRR, then RRFS (REQ-937)", async () => {
     const api = rrfsApi();
     const result = await downloadChain(
       client(api),
@@ -227,10 +229,24 @@ describe("RRFS in the USA (REQ-768)", () => {
       { registry, ...resolverData },
     );
     expect(result.autoChain?.main_model_chain.map((m) => m.id)).toEqual([
+      "ncep_hrrr_conus",
       "ncep_rrfs_conus",
       "ncep_nbm_conus",
       "ecmwf_ifs",
     ]);
+    const fetched = api.ofKind("forecast").map((c) => c.model);
+    expect(fetched).toContain("ncep_hrrr_conus");
+    expect(fetched).toContain("ncep_rrfs_conus");
+  });
+
+  it("resolves Monterrey's chain to RRFS and downloads it with its run segments", async () => {
+    const api = rrfsApi();
+    const result = await downloadChain(
+      client(api),
+      { location: MONTERREY, now: NOW, timezone: "UTC", cloudChain: [], auto: true, quantities: ["temperature"] },
+      { registry, ...resolverData },
+    );
+    expect(result.autoChain?.main_model_chain.map((m) => m.id)).toEqual(["ncep_rrfs_conus", "ecmwf_ifs"]);
     expect(api.ofKind("forecast").map((c) => c.model)).toContain("ncep_rrfs_conus");
     expect(api.ofKind("forecast").map((c) => c.model)).not.toContain("ncep_hrrr_conus");
     // The chain starts with RRFS (84 h) under its short name, and the chart is complete.
@@ -248,7 +264,7 @@ describe("RRFS in the USA (REQ-768)", () => {
       runLabel(newestInit + 6 * HOUR_MS),
     ]);
     expect(rrfs.last_run_init_time).toBe(canonicalTimestamp(newestInit));
-    // The 06 UTC run has samples through 16 UTC (10 h); the 00 UTC run hands over to NBM after its 84 h.
+    // The 06 UTC run has samples through 16 UTC (10 h); the 00 UTC run hands over to IFS after its 84 h.
     expect(rrfs.run_segments).toEqual([
       { run_init_time: canonicalTimestamp(newestInit), valid_from: null, valid_until: at(5), run_length_hours: 10 },
       { run_init_time: canonicalTimestamp(olderInit), valid_from: at(5), valid_until: at(73), run_length_hours: 84 },
@@ -288,7 +304,7 @@ describe("outage of the Single Runs API (REQ-633)", () => {
     data_end_time: seconds(NOW_HOUR + 5 * HOUR_MS),
     update_interval_seconds: 21600,
   };
-  const META = { dwd_icon_eu: shortRuns, ecmwf_ifs: shortRuns };
+  const META = { dwd_icon_eu_native: shortRuns, ecmwf_ifs: shortRuns };
   const overloaded = () => json({ error: true, reason: "The service is overloaded" }, 503);
   const outageWarnings = (result: ForecastResult) => result.warnings.filter((w) => w.includes("Single Runs API unavailable"));
 
@@ -377,7 +393,7 @@ describe("outage of the Single Runs API (REQ-633)", () => {
     // ICON-EU's metadata explains its data: its single segment needs no Single Runs request.
     const api = fakeOpenMeteo({
       forecast: fullForecast,
-      meta: { ...META, dwd_icon_eu: { ...shortRuns, data_end_time: seconds(NOW_HOUR + 120 * HOUR_MS) } },
+      meta: { ...META, dwd_icon_eu_native: { ...shortRuns, data_end_time: seconds(NOW_HOUR + 120 * HOUR_MS) } },
       singleRun: overloaded,
     });
     const result = await download(api);

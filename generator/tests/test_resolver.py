@@ -127,6 +127,7 @@ def test_region_chains_drop_models_that_miss_the_point(resolver):
 def test_region_chains_drop_models_that_do_not_extend_the_horizon(resolver):
     # New York: HRDPS (48 h) and RDPS (84 h) would not extend RRFS (84 h).
     assert resolver.resolve(40.713, -74.006)["main_chain_ids"] == [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ncep_nbm_conus",
         "ecmwf_ifs",
@@ -141,33 +142,52 @@ def test_region_chains_drop_models_that_do_not_extend_the_horizon(resolver):
         (25.762, -80.192),  # Miami
     ],
 )
-def test_usa_starts_with_rrfs(resolver, lat, lon):
-    # Open-Meteo ends HRRR on 2026-11-30; RRFS is its successor (REQ-768).
+def test_usa_starts_with_hrrr_then_rrfs(resolver, lat, lon):
+    # HRRR (hourly runs) before RRFS (84 h) wherever HRRR covers the point
+    # (REQ-937).
     result = resolver.resolve(lat, lon)
     assert result["region_id"] == "usa"
-    assert result["main_chain_ids"][0] == "ncep_rrfs_conus"
-    assert result["cloud_chain_ids"][0] == "ncep_rrfs_conus"
+    for key in ("main_chain_ids", "cloud_chain_ids"):
+        assert result[key][:2] == ["ncep_hrrr_conus", "ncep_rrfs_conus"], key
 
 
-def test_hrrr_is_in_no_chain(resolver, sources):
-    # REQ-768: HRRR stays in the catalogue but in no region chain, no
-    # resolver case, no chain zone and no fallback.
-    for region in resolver.regions:
-        result = resolver.region_chains(region["id"])
+def test_hrrr_comes_right_before_rrfs(sources):
+    # REQ-937: in the preference lists of usa and canada HRRR stands directly
+    # before RRFS; no other region lists HRRR.
+    for region in sources.regions["regions"]:
+        for key in ("main", "cloud"):
+            ids = region.get(key) or []
+            if region["id"] in ("usa", "canada"):
+                i = ids.index("ncep_hrrr_conus")
+                assert ids[i + 1] == "ncep_rrfs_conus", (region["id"], key)
+            else:
+                assert "ncep_hrrr_conus" not in ids, (region["id"], key)
+
+
+def test_toronto_drops_hrrr_behind_hrdps(resolver):
+    # HRRR (48 h) does not extend HRDPS (48 h); RRFS (84 h) does.
+    result = resolver.resolve(43.653, -79.383)
+    assert result["region_id"] == "canada"
+    assert result["main_chain_ids"] == [
+        "cmc_gem_hrdps",
+        "ncep_rrfs_conus",
+        MAIN_TERMINAL,
+    ]
+
+
+def test_hrrr_is_no_fallback_model(resolver):
+    # Outside the regions HRRR is a candidate, but RRFS (same 3 km, 84 h)
+    # comes first and HRRR does not extend it.
+    for lat, lon in [(25.67, -100.31), (25.05, -77.35)]:
+        assert "ncep_hrrr_conus" in resolver.fallback_candidates(lat, lon, False)
+        result = resolver.resolve(lat, lon)
+        assert result["resolution_reason"] == "domain_fallback"
         for key in ("main_chain_ids", "cloud_chain_ids"):
-            assert "ncep_hrrr_conus" not in result[key], (region["id"], key)
-    for point in sources.resolver_points:
-        result = resolver.resolve(point["lat"], point["lon"])
-        for key in ("main_chain_ids", "cloud_chain_ids"):
-            assert "ncep_hrrr_conus" not in result[key], (point["name"], key)
+            assert "ncep_hrrr_conus" not in result[key], (lat, lon, key)
     for zone in _load("chain_zones.json")["zones"]:
-        for key in ("main_chain_ids", "cloud_chain_ids"):
-            assert "ncep_hrrr_conus" not in zone[key], (zone["id"], key)
-    for lat, lon in [(40.713, -74.006), (19.433, -99.133), (23.1, -82.4)]:
-        for cloud in (False, True):
-            assert "ncep_hrrr_conus" not in resolver.fallback_candidates(
-                lat, lon, cloud
-            )
+        if "region" not in zone["reasons"]:
+            for key in ("main_chain_ids", "cloud_chain_ids"):
+                assert "ncep_hrrr_conus" not in zone[key], (zone["id"], key)
 
 
 def test_domain_fallback_uses_regional_models_finer_than_ifs(resolver):
@@ -250,6 +270,7 @@ def test_region_chains_keep_the_whole_preference_list(resolver):
     # Without a point no model is dropped for its domain; HRDPS and RDPS
     # still leave because they do not extend RRFS's horizon.
     assert result["main_chain_ids"] == [
+        "ncep_hrrr_conus",
         "ncep_rrfs_conus",
         "ncep_nbm_conus",
         "ecmwf_ifs",
@@ -340,7 +361,9 @@ def test_chain_zone_groups(resolver):
         z["group"] == "Europe" and "domain_fallback" in z["reasons"]
         for z in arpege
     )
-    rrfs = by_main[("ncep_rrfs_conus", "ncep_nbm_conus", "ecmwf_ifs")]
+    rrfs = by_main[
+        ("ncep_hrrr_conus", "ncep_rrfs_conus", "ncep_nbm_conus", "ecmwf_ifs")
+    ]
     assert {z["group"] for z in rrfs} == {"North America"}
     ifs = by_main[("ecmwf_ifs",)]
     assert [z["group"] for z in ifs] == ["Global"]

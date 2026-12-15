@@ -18,9 +18,10 @@
  * - `--meteogram-pull` (how far the chart moves, CSS px),
  * - `data-pull-settling` for a moment after the release, while the chart moves back to its place,
  * and on the root element `data-meteogram-touch` while a finger is on the page, `data-meteogram-pull` (as `data-pull`)
- * and `--meteogram-pull-progress` (0 to 1) while pulling: the day slider's box shows the refresh symbol with them
- * (REQ-737, DaySlider.css). After the release the chart goes straight back to its place; while the forecast loads anew
- * the box above says so, the chart does not wait lower (REQ-737).
+ * and `--meteogram-pull-progress` (0 to 1) while pulling: the phone's day slider box shows the refresh symbol with them
+ * (REQ-737, DaySlider.css), a tablet's place row (REQ-955, MeteogramPanel.css). After the release the chart goes
+ * straight back to its place; while the forecast loads anew the loading display says so (`useLoadingIndicator`), the
+ * chart does not wait lower.
  */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 

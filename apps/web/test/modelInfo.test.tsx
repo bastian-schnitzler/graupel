@@ -275,6 +275,60 @@ describe("runs of a model (REQ-687)", () => {
     ]);
   });
 
+  // REQ-930: ICON-D2 begins with the hourly runs of ICON-D2-RUC; each run names its model, in every language the same.
+  it("names ICON-D2-RUC with its hourly run first, then ICON-D2 with its own run", () => {
+    const info = modelHorizon(
+      48,
+      {
+        model: "ICON-D2",
+        model_id: "icon_d2",
+        chain: "main",
+        available_hours: 47,
+        valid_until: "2026-12-03T22:00:00Z",
+        last_run_init_time: "2026-12-01T21:00:00Z",
+        run_segments: [
+          {
+            run_init_time: "2026-12-01T22:00:00Z",
+            valid_from: null,
+            valid_until: "2026-12-03T02:00:00Z",
+            run_length_hours: 27,
+            model_name: "ICON-D2-RUC",
+          },
+          {
+            run_init_time: "2026-12-01T21:00:00Z",
+            valid_from: "2026-12-03T02:00:00Z",
+            valid_until: null,
+            run_length_hours: 48,
+            model_name: "ICON-D2",
+          },
+        ],
+      },
+      "2026-12-01T23:00:00Z",
+    )!;
+    expect(describeRuns(info, TEXTS).main).toEqual([
+      { run: "01/12, 22:00", detail: "ICON-D2-RUC, 27 h run, until 03/12, 02:00" },
+      { run: "01/12, 21:00", detail: "ICON-D2, 48 h run, 03/12, 02:00 – 03/12, 22:00" },
+    ]);
+    expect(describeHorizon(info, TEXTS)).toEqual([
+      "Max (from now) 47 h / 48 h: the model’s longest run is 48 h long (catalogue horizon); from the current hour on, the data reaches 47 h.",
+      "Open-Meteo fills the first hours of ICON-D2 with ICON-D2-RUC, which is computed anew every hour: its latest run (01/12, 22:00) delivers the values until 03/12, 02:00.",
+      "The values from 03/12, 02:00 until 03/12, 22:00 come from the ICON-D2 run 01/12, 21:00.",
+      "Together they deliver 47 h from now (01/12, 23:00).",
+    ]);
+    for (const language of ["de", "fr", "it", "nl", "da", "cs", "sl"] as const) {
+      const texts: RunTexts = { t: createTranslate(language), time: TEXTS.time };
+      expect(describeRuns(info, texts).main.map((line) => line.detail.split(",")[0]), language).toEqual([
+        "ICON-D2-RUC",
+        "ICON-D2",
+      ]);
+      const [, rapid, then] = describeHorizon(info, texts);
+      expect(rapid, language).toContain("ICON-D2-RUC");
+      expect(rapid, language).toContain("01/12, 22:00");
+      expect(then, language).toContain("ICON-D2");
+      expect(then, language).toContain("01/12, 21:00");
+    }
+  });
+
   it("says when Open-Meteo's ensemble information is stuck", () => {
     const stuck = horizonOf({
       ...ICON_EU_AVAILABILITY,

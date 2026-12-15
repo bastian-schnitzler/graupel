@@ -220,6 +220,11 @@ export interface RunSegment {
   valid_until?: string | null;
   /** Length of the run itself (last sample - init). */
   run_length_hours?: number | null;
+  /**
+   * Model the run belongs to, set only when the series mixes models: ICON-D2 begins with the hourly runs of
+   * ICON-D2-RUC, so its segments read "ICON-D2-RUC", then "ICON-D2" (REQ-930).
+   */
+  model_name?: string | null;
 }
 
 /**

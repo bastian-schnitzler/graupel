@@ -24,6 +24,7 @@ export {
 export {
   chartArea,
   clipIdFor,
+  LINE_JOIN,
   MID_LINE_DASH_ARRAY,
   type ChartAreaContext,
   type ChartAreaProps,

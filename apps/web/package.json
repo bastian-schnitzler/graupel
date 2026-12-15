@@ -1,6 +1,6 @@
 {
   "name": "@graupel/web",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Graupel-Website und App",
   "license": "GPL-3.0-or-later",
@@ -14,7 +14,8 @@
     "test": "vitest run",
     "lint": "eslint src test e2e scripts",
     "typecheck": "tsc -p tsconfig.json",
-    "screenshots": "playwright test --config e2e/manifest-screenshots.config.ts"
+    "screenshots": "playwright test --config e2e/manifest-screenshots.config.ts",
+    "avalanche:check-links": "node scripts/check-avalanche-links.mjs"
   },
   "dependencies": {
     "@graupel/download": "workspace:*",

@@ -5,6 +5,7 @@ import type { GraupelConfig } from "../../config/index.ts";
 import type { MessageKey } from "../../i18n/index.ts";
 import type { AppMode } from "../../state/index.ts";
 import { ArchiveSettings } from "./ArchiveSettings.tsx";
+import { AvalancheButtonSettings } from "./AvalancheButtonSettings.tsx";
 import { ColorModeSettings } from "./ColorModeSettings.tsx";
 import { DaySliderSettings } from "./DaySliderSettings.tsx";
 import { InstallButtonSettings } from "./InstallButtonSettings.tsx";
@@ -12,6 +13,7 @@ import { MapProviderSettings } from "./MapProviderSettings.tsx";
 import { MeteogramSettings } from "./MeteogramSettings.tsx";
 import { ModelChainSettings } from "./ModelChainSettings.tsx";
 import { ModelHeadersSettings } from "./ModelHeadersSettings.tsx";
+import { ModelSwitchSettings } from "./ModelSwitchSettings.tsx";
 import { StartLocationSettings } from "./StartLocationSettings.tsx";
 
 export interface SettingsSectionProps {
@@ -53,9 +55,9 @@ export interface SettingsTab {
 }
 
 /**
- * Tabs of the settings popup with their sections, in display order (REQ-686): Design (colour mode, map and, on the
- * website only, whether to hide the install button, REQ-809), Start (start place, day slider with the days shown),
- * Models (weather and cloud chain, model headers), Meteogram (legend, axes when zoomed, dew point, relative humidity)
+ * Tabs of the settings popup with their sections, in display order (REQ-686): Design (colour mode, map, whether to
+ * show the avalanche report button, REQ-920, and, on the website only, whether to hide the install button, REQ-809), Start (start place, day slider with the days shown),
+ * Models (weather and cloud chain, model headers, model switching, REQ-932), Meteogram (legend, axes when zoomed, dew point, relative humidity)
  * and, only in the installed app, Archive (days the history keeps; on a phone the history slider). A later setting adds a section to its tab with its own component. The language is chosen in the
  * header only (REQ-468); export and import are buttons in the heading row (REQ-469).
  */
@@ -66,6 +68,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
     sections: [
       { id: "colorMode", title: "settings.colorMode", Component: ColorModeSettings },
       { id: "map", title: "settings.map", Component: MapProviderSettings },
+      { id: "avalancheButton", title: "settings.avalancheButton", Component: AvalancheButtonSettings },
       {
         id: "installButton",
         title: "settings.installButton",
@@ -93,6 +96,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
         available: ({ config }) => config.modelChain,
       },
       { id: "modelHeaders", title: "settings.modelHeaders", Component: ModelHeadersSettings },
+      { id: "modelSwitch", title: "settings.modelSwitch", Component: ModelSwitchSettings },
     ],
   },
   {

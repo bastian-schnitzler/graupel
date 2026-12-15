@@ -15,7 +15,7 @@ import {
   type MeteogramTooltipTexts,
   type TimeRange,
 } from "@graupel/meteogram";
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Dialog } from "../../dialogs/Dialog.tsx";
 import { useT } from "../../i18n/index.ts";
@@ -55,6 +55,12 @@ export interface MeteogramFullscreenProps {
    * own: it stands in the last model header or before the place name below the chart (REQ-750). Default false.
    */
   closable?: boolean;
+  /**
+   * The loading display, "Loading forecast…" with the turning symbol (REQ-955): over the chart below the model headers'
+   * row, as the view covers the place row where a PC and a tablet show it otherwise (`ChartStatus`). Null or absent:
+   * none.
+   */
+  status?: ReactNode;
 }
 
 /** Class on `<html>` while the full-screen view is open: the page behind can not scroll (REQ-530). */
@@ -125,6 +131,7 @@ export const SIDE_BAR_MAX_WIDTH = 1 / 4;
  * Long values of the side bar's rows (REQ-584): every label stands on one line with its value (REQ-588), and the bar is
  * as wide as the widest of them next to its label, so the values of other time points fit as well, e.g. "Temperatur:
  * -21.5 °C", "Richtung: 337° NNW" or "Niederschl.: 12.5 mm". Wide digits, a minus sign and the widest direction.
+ * Every value has at most one decimal and the snow depth is in cm, as the popup writes them (REQ-970, REQ-971).
  */
 const SIDE_BAR_SAMPLE_VALUES: Readonly<Partial<Record<keyof MeteogramTooltipTexts, string>>> = {
   temperature: "-88.8 °C",
@@ -136,7 +143,7 @@ const SIDE_BAR_SAMPLE_VALUES: Readonly<Partial<Record<keyof MeteogramTooltipText
   precipitation: "88.8 mm",
   accumulated: "888.8 mm",
   snowfall: "88.8 cm",
-  snowDepth: "8.88 m",
+  snowDepth: "888.8 cm",
   accumulatedSnowfall: "888.8 cm",
 };
 
@@ -659,6 +666,7 @@ export function MeteogramFullscreen({
   closeOnDoubleClick = true,
   controls = true,
   closable = false,
+  status = null,
 }: MeteogramFullscreenProps) {
   const t = useT();
   useDocumentScrollLock();
@@ -735,6 +743,7 @@ export function MeteogramFullscreen({
           chain={input.chain}
           reserveEnd={overlaidClose ? headerCloseReserve : undefined}
         />
+        {status}
       </div>
     </Dialog>
   );

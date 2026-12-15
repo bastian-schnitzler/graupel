@@ -85,6 +85,19 @@ class Sources:
             return None
         return self.models.get(model_id, {}).get("meta_path", model_id)
 
+    def grid_meta_path(self, model_id: Optional[str]) -> Optional[str]:
+        """Metadata path with the grid rectangle (BBOX) for the domains.
+
+        ICON on its native grid names no rectangle in `meta.json`
+        (REQ-769); `grid_meta_path` then points to the regular grid of the
+        same model. Defaults to `meta_path`.
+        """
+        path = self.meta_path(model_id)
+        if path is None:
+            return None
+        entry = self.models.get((model_id or "").lower(), {})
+        return entry.get("grid_meta_path", path)
+
     def ensemble_meta_path(self, model_id: Optional[str]) -> Optional[str]:
         """Metadata path of the ensemble behind precipitation probability."""
         entry = self.models.get((model_id or "").lower(), {})

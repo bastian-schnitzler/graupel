@@ -66,8 +66,9 @@ for (const { name, width, height } of [
     await expect
       .poll(() => openMeteo.some((url) => new URL(url).searchParams.get("latitude")?.startsWith("47.26")))
       .toBe(true);
-    // Elevation of Innsbruck in the chart (Mont Blanc: 4806 m).
-    await expect(chart(page)).toContainText("574 m");
+    // Elevation of Innsbruck in the chart (Mont Blanc: 4806 m): the elevation API's, not the place search's 574 m
+    // (REQ-952).
+    await expect(chart(page)).toContainText("200 m");
     await expect(page.getByTestId("forecast-loading")).toHaveCount(0);
     // Readable on phones too: the chart keeps its width and scrolls inside its region.
     const chartBox = await chart(page).boundingBox();

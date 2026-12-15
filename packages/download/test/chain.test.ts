@@ -704,7 +704,7 @@ describe("downloadChain: hand-over (test_forecast_archive_and_handover.py)", () 
     const api = fakeOpenMeteo({
       forecast: runEndForecast(),
       // 2026-10-06T09:00Z init, available 11:58:41Z
-      meta: { dwd_icon_eu: { last_run_initialisation_time: 1791277200, last_run_availability_time: 1791287921 } },
+      meta: { dwd_icon_eu_native: { last_run_initialisation_time: 1791277200, last_run_availability_time: 1791287921 } },
     });
     const result = await download(api, { chain: RUN_END_CHAIN, quantities: ["temperature"] });
     expect(result.availability["ICON-EU"]).toMatchObject({
@@ -726,8 +726,8 @@ describe("downloadChain: hand-over (test_forecast_archive_and_handover.py)", () 
       ["ECMWF IFS", 20],
     ]);
     expect(api.ofKind("meta").map((c) => c.model).sort()).toEqual([
-      "dwd_icon_eu",
       "dwd_icon_eu_eps_native",
+      "dwd_icon_eu_native",
       "ecmwf_ifs",
       "ecmwf_ifs025_ensemble",
     ]);

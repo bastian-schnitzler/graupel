@@ -109,7 +109,7 @@
 }
 
 /*
- * While another place's forecast loads on a phone or a tablet (REQ-751): the refresh symbol of "Loading forecast…"
+ * While another place's or chain's forecast loads on a phone (REQ-751, REQ-955): the refresh symbol of "Loading forecast…"
  * (REQ-737) in place of the GPS symbol, turning as that one does; it stands still with `prefers-reduced-motion`.
  */
 .location__loading-icon {
@@ -134,6 +134,36 @@
     transform: none;
     animation: none;
   }
+}
+
+/*
+ * PC and tablet (REQ-940, REQ-955): the free room of the row after the favourites and the buttons behind them, up to
+ * the buttons on the right (the header bar's language, or a narrow tablet's menu). The meteogram panel puts the loading
+ * display, "Loading forecast…" with the turning refresh symbol, into it, as plain text in the middle of that room
+ * (MeteogramPanel.css). The slot takes no room of its own: no width, and its margin takes back the gap before it, so it
+ * never wraps the row onto a second line. With the display (or a tablet's symbol while the page is pulled down) it
+ * takes the room left over, at least the symbol's; the search field still grows first, up to its widest, so it keeps
+ * its width. Its height stays below the row's, which so does not grow.
+ */
+.location__status-slot {
+  display: flex;
+  flex: 0 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  margin-inline-start: calc(-1 * var(--space-2));
+  overflow: hidden;
+}
+
+.location__status-slot:has(> .meteogram__status--header),
+html[data-meteogram-pull] .location__status-slot:has(> .meteogram__status--pull) {
+  flex-grow: 1;
+  min-width: calc(1.125rem + var(--space-2));
+}
+
+.location__bar:has(> .location__status-slot > .meteogram__status--header) > .location__search,
+html[data-meteogram-pull] .location__bar:has(> .location__status-slot > .meteogram__status--pull) > .location__search {
+  flex-grow: 1000;
 }
 
 .location__popup {
@@ -185,14 +215,9 @@
   font-weight: 600;
 }
 
-.location__option-region,
-.location__option-elevation {
+.location__option-region {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-}
-
-.location__option-elevation {
-  margin-left: auto;
 }
 
 .location .button {
@@ -383,6 +408,55 @@
     white-space: nowrap;
     border: 0;
   }
+}
+
+/*
+ * Favourite with switched models (REQ-936, DEC-204): after the name the short names of the switched models in orange
+ * (desktop, tablet), on a phone an orange dot. The orange reads on the menu in both colour modes, also on the focused
+ * entry's muted background: text at least 4.5:1, the dot at least 3:1.
+ */
+.split-button__menu {
+  --color-favorite-switched: #c2410c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .split-button__menu {
+    --color-favorite-switched: #fb923c;
+  }
+}
+
+:root[data-theme="dark"] .split-button__menu {
+  --color-favorite-switched: #fb923c;
+}
+
+.split-button__label {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* The name gives way first, so that the models or the dot stay visible. */
+.split-button__label--models {
+  max-width: 60%;
+}
+
+.split-button__label--dot {
+  max-width: calc(100% - 1.25rem);
+}
+
+.split-button__switched {
+  font-weight: 600;
+  color: var(--color-favorite-switched);
+}
+
+.split-button__switched-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  vertical-align: middle;
+  background: var(--color-favorite-switched);
+  border-radius: 50%;
 }
 
 /* Favourite picked on the map (REQ-489): label, pencil on the right, or the rename field. */

@@ -385,7 +385,8 @@ describe("meta.json", () => {
   it("fetches the run metadata under the model's data path", async () => {
     const { fn, calls } = mockFetch(json(meta));
     const result = await createClient({ fetch: fn }).fetchModelMeta("icon_d2");
-    expect(calls[0]!.url).toBe("https://api.open-meteo.com/data/dwd_icon_d2/static/meta.json");
+    // Native ICON grid since 2026-11-30 (REQ-769).
+    expect(calls[0]!.url).toBe("https://api.open-meteo.com/data/dwd_icon_d2_native/static/meta.json");
     expect(result.last_run_initialisation_time).toBe(meta.last_run_initialisation_time);
   });
 
@@ -423,7 +424,12 @@ describe("meta.json", () => {
   });
 
   it("maps model ids to metadata paths", () => {
-    expect(modelMetaPath("ICON_EU")).toBe("dwd_icon_eu");
+    expect(modelMetaPath("ICON_EU")).toBe("dwd_icon_eu_native");
+    expect(modelMetaPath("icon_d2")).toBe("dwd_icon_d2_native");
+    expect(modelMetaPath("icon_global")).toBe("dwd_icon_global_native");
+    expect(modelMetaPath("cmc_gem_rdps")).toBe("cmc_gem_rdps_10km");
+    expect(modelMetaPath("cmc_gem_gdps")).toBe("cmc_gem_gdps_15km");
+    expect(modelMetaPath("cmc_gem_hrdps")).toBe("cmc_gem_hrdps");
     expect(modelMetaPath("ecmwf_ifs025")).toBe("ecmwf_ifs025");
     expect(modelMetaPath("ncep_gfs_seamless")).toBeNull();
     expect(modelMetaPath("")).toBeNull();

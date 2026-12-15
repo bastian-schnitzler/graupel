@@ -69,8 +69,45 @@ def test_icon_d2_metadata(catalogue):
     assert icon_d2["spatial_resolution_km"] == 2.2
     assert icon_d2["temporal_resolution_hours"] == 1
     assert "precipitation_probability" in icon_d2["supported_variables"]
-    assert icon_d2["meta_path"] == "dwd_icon_d2"
+    # Native ICON grid since 2026-11-30 (REQ-769): dwd_icon_d2 stops at the
+    # last run on the regular grid.
+    assert icon_d2["meta_path"] == "dwd_icon_d2_native"
     assert icon_d2["ensemble_meta_path"] == "dwd_icon_d2_eps_native"
+
+
+def test_icon_eu_runs_on_the_native_grid(catalogue):
+    # REQ-769, like ICON-D2.
+    icon_eu = _by_id(catalogue)["icon_eu"]
+    assert icon_eu["meta_path"] == "dwd_icon_eu_native"
+    assert icon_eu["ensemble_meta_path"] == "dwd_icon_eu_eps_native"
+    assert icon_eu["max_forecast_hours"] == 120
+    assert "grid_meta_path" not in icon_eu
+
+
+def test_icon_global_runs_on_the_native_grid(catalogue):
+    # REQ-926: ICON Global switched with ICON-EU and ICON-D2; dwd_icon stops
+    # at the last run on the regular grid (30 November, 12 UTC).
+    icon_global = _by_id(catalogue)["icon_global"]
+    assert icon_global["meta_path"] == "dwd_icon_global_native"
+    assert icon_global["ensemble_meta_path"] == "dwd_icon_global_eps_native"
+    assert icon_global["max_forecast_hours"] == 180
+    assert "grid_meta_path" not in icon_global
+
+
+def test_gem_regional_and_global_read_the_new_grids(catalogue):
+    # REQ-929: ECCC ended the polar-stereographic RDPS grid and the old GDPS
+    # path in May 2026; cmc_gem_rdps and cmc_gem_gdps stop at the runs of
+    # 26 May 2026, the running runs are under the new grids.
+    models = _by_id(catalogue)
+    rdps, gdps = models["cmc_gem_rdps"], models["cmc_gem_gdps"]
+    assert rdps["meta_path"] == "cmc_gem_rdps_10km"
+    assert rdps["ensemble_meta_path"] is None
+    assert rdps["max_forecast_hours"] == 84
+    assert gdps["meta_path"] == "cmc_gem_gdps_15km"
+    assert gdps["ensemble_meta_path"] == "cmc_gem_geps"
+    # HRDPS kept its path.
+    assert models["cmc_gem_hrdps"]["meta_path"] == "cmc_gem_hrdps"
+    assert "grid_meta_path" not in rdps and "grid_meta_path" not in gdps
 
 
 def test_arpege_lacks_precipitation_probability(catalogue):
@@ -151,12 +188,12 @@ def test_claef_follows_arome_austria(catalogue):
     assert claef["meta_path"] == "geosphere_claef_austria"
 
 
-def test_rrfs_follows_hrrr(catalogue, sources):
-    # Open-Meteo ends HRRR on 2026-11-30 (REQ-768): it stays in the
-    # catalogue, inactive; RRFS (3 km, 84 h) is active although the OpenAPI
-    # enum does not list it, and has pressure levels for the cloud chain.
+def test_hrrr_and_rrfs_are_active(catalogue, sources):
+    # Open-Meteo keeps HRRR (REQ-931); RRFS (3 km, 84 h, REQ-768) is active
+    # although the OpenAPI enum does not list it, and has pressure levels for
+    # the cloud chain.
     models = _by_id(catalogue)
-    assert models["ncep_hrrr_conus"]["active"] is False
+    assert models["ncep_hrrr_conus"]["active"] is True
     assert "ncep_rrfs_conus" in sources.extra_models
     rrfs = models["ncep_rrfs_conus"]
     assert rrfs["active"] is True
@@ -165,3 +202,10 @@ def test_rrfs_follows_hrrr(catalogue, sources):
     assert rrfs["max_forecast_hours"] == 84
     assert rrfs["meta_path"] == "ncep_rrfs_conus"
     assert len(rrfs["pressure_levels_hpa"]) >= MIN_CLOUD_PRESSURE_LEVELS
+
+
+def test_nam_is_excluded(catalogue, sources):
+    # Open-Meteo no longer runs NAM (REQ-931).
+    assert "ncep_nam_conus" in sources.excluded_models
+    assert "ncep_nam_conus" not in sources.models
+    assert "ncep_nam_conus" not in _by_id(catalogue)

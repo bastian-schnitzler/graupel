@@ -128,7 +128,8 @@ test.describe("import adds the favourites (REQ-817)", () => {
 
   /** Fixed time: Thursday, 12 November 2026, 10:00 UTC. */
   const FIXED_NOW = Date.UTC(2026, 10, 12, 10);
-  const MATTERHORN = { name: "Matterhorn", lat: 45.9763, lon: 7.6586, elevation: 4478 };
+  // Stored since REQ-952: its elevation from the elevation API, marked so.
+  const MATTERHORN = { name: "Matterhorn", lat: 45.9763, lon: 7.6586, elevation: 4478, elevationChecked: true };
   const FILE = {
     format: "graupel-settings",
     version: 1,
@@ -188,6 +189,7 @@ test.describe("import adds the favourites (REQ-817)", () => {
     await page.reload();
     await expect(favoriteNames(page)).toHaveText(["Matterhorn", "Zugspitze", "Säntis"]);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("graupel.favorites") ?? "[]") as unknown);
-    expect(stored).toEqual([MATTERHORN, ...FILE.favorites]);
+    // A file's elevations are taken as they are, like the configuration's, and stored marked (REQ-952).
+    expect(stored).toEqual([MATTERHORN, ...FILE.favorites.map((favorite) => ({ ...favorite, elevationChecked: true }))]);
   });
 });

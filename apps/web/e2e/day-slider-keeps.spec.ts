@@ -170,7 +170,8 @@ async function reloadForecast(page: Page) {
   }
   await expect.poll(() => forecasts.length).toBeGreaterThan(before);
   await page.waitForLoadState("networkidle");
-  await expect(page.getByTestId("day-slider-loading")).not.toHaveAttribute("data-loading");
+  // The loading display is gone: the phone's box over the days (REQ-737) or the place row's display (REQ-955).
+  await expect(page.getByTestId("forecast-loading")).toHaveCount(0);
 }
 
 /** The released selection stays: after 3 s, after a new position of "My location" and after a reload. */

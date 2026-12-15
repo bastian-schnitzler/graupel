@@ -15,6 +15,7 @@ Secondary License, section 3.3; CC BY 4.0 covers data, not code).
 |---|---|---|---|
 | logo and favicon (`public/favicon.svg`, `public/app-icons/`), the Graupel cloud | `scripts/graupel-cloud.svg` (own work of the project, reduced by `scripts/generate-icons.mjs`) | – | GPL-3.0-or-later |
 | line icons (`src/icons/`, `src/regions/LocationPicker/Icon.tsx`) | drawn for this site | – | GPL-3.0-or-later |
+| boundaries of the avalanche warning regions (`src/avalanche/regions/`) | [eaws-regions](https://gitlab.com/eaws/eaws-regions) of the European Avalanche Warning Services (EAWS), current micro-regions and outlines, simplified by `scripts/avalanche-regions.mjs` | CC0-1.0 | CC0-1.0 |
 | everything else | written for this site | – | GPL-3.0-or-later |
 
 The site uses no web fonts (system fonts only).
@@ -23,7 +24,7 @@ The site uses no web fonts (system fonts only).
 
 | Package | License | Notes |
 |---|---|---|
-| `@graupel/meteogram` | MPL-2.0 (`LICENSES/MPL-2.0.txt`) | contains the Lucide icons `CloudLightning` and `CloudHail` (ISC, text below) |
+| `@graupel/meteogram` | MPL-2.0 (`LICENSES/MPL-2.0.txt`) | contains the Lucide icons `Zap` and `CloudLightning` (ISC, text below) |
 | `@graupel/meteogram-react` | MPL-2.0 | – |
 | `@graupel/download` | MPL-2.0 | – |
 | `@graupel/model-data` | CC BY 4.0 (`LICENSES/CC-BY-4.0.txt`) and MPL-2.0 | `model_catalogue.json`, `model_domains.json`: derived from [Open-Meteo.com](https://open-meteo.com/) data (CC BY 4.0), modified: selected, combined and processed by graupel-gen. `quantities.json`, `regions.geojson` (own curation on country borders from [Natural Earth](https://www.naturalearthdata.com/), public domain): MPL-2.0 |
@@ -60,6 +61,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 |---|---|---|
 | [Open-Meteo.com](https://open-meteo.com/) | weather forecast, place search (geocoding), elevation | data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the page names Open-Meteo with the license under the meteogram and in Info → About; place names of the geocoding API come from [GeoNames](https://www.geonames.org/) (CC BY 4.0); [terms](https://open-meteo.com/en/terms) |
 | [OpenTopoMap](https://opentopomap.org/) | map tiles (map provider `opentopomap`) | map style © OpenTopoMap ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)), map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), elevation SRTM; credits on the map, SRTM and Leaflet in Info → About |
+| [static.avalanche.report](https://static.avalanche.report/) | avalanche bulletins of the EAWS services in CAAMLv6 (only with the avalanche report button on) | collected by avalanche.report (European Region Tyrol–South Tyrol–Trentino) for the EAWS map; the bulletins remain the warning services' own; [privacy](https://avalanche.report/more/privacy) |
 | [Maptoolkit](https://www.maptoolkit.org/) | hiking map style, vector tiles, fonts and sprites (map provider `maptoolkit`) | operated by Toursprung GmbH; © Maptoolkit, map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL); the map shows the attribution of the style and the Maptoolkit logo (at least 24 px, linking to maptoolkit.org) as the provider requires; [privacy](https://www.maptoolkit.org/privacy) |
 | GitHub Pages | hosting | see the privacy policy (Info → Privacy) |
 

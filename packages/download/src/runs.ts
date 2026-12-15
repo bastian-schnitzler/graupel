@@ -292,8 +292,29 @@ export async function buildRunSegments(
  *
  * Rejects with {@link SingleRunsUnavailableError} when the Single Runs API is
  * down (5xx, timeout, network error); `info` then stays unchanged (REQ-633).
+ *
+ * A series that begins with a rapid update cycle (ICON-D2-RUC in `icon_d2`)
+ * gets that cycle's newest run as its first segment, from its own
+ * `meta.json` (REQ-930, {@link withRapidUpdateCycle}); `info` stays the
+ * model's own run.
  */
 export async function resolveRunSegments(
+  client: OpenMeteoClient,
+  context: RunSegmentContext,
+  info: RunInfo,
+  dataEndMs: number,
+  nowMs: number,
+): Promise<RunSegment[]> {
+  // REQ-930: a series that begins with a rapid update cycle names its run first.
+  const cycle = rapidUpdateCycle(context.modelId);
+  const rapid = cycle ? fetchRapidUpdateInfo(client, context, cycle) : Promise.resolve(null);
+  const segments = await resolveModelRunSegments(client, context, info, dataEndMs, nowMs);
+  const rapidInfo = await rapid;
+  return cycle && rapidInfo ? withRapidUpdateCycle(segments, cycle, rapidInfo, dataEndMs, nowMs) : segments;
+}
+
+/** {@link resolveRunSegments} from the model's own runs. */
+async function resolveModelRunSegments(
   client: OpenMeteoClient,
   context: RunSegmentContext,
   info: RunInfo,
@@ -315,6 +336,85 @@ export async function resolveRunSegments(
   const [probedSegments] = await buildRunSegments(client, context, probed, dataEndMs);
   Object.assign(info, probed);
   return probedSegments;
+}
+
+/**
+ * A rapid update cycle a model's series begins with (REQ-930). In Central Europe Open-Meteo fills `icon_d2` first from
+ * ICON-D2-RUC (a run every hour, 27 hours long) for every hour it has values, and only then from ICON-D2 (every
+ * 3 hours, 48 hours). The run metadata of the rapid update cycle lies under a data path of its own.
+ */
+export interface RapidUpdateCycle {
+  /** Data path of its `meta.json`. */
+  metaPath: string;
+  /** Its name in the run segments, e.g. "ICON-D2-RUC". */
+  name: string;
+  /** Name of the model whose runs follow, e.g. "ICON-D2". */
+  modelName: string;
+}
+
+/** Rapid update cycle by Open-Meteo model id. */
+export const RAPID_UPDATE_CYCLES: Readonly<Record<string, RapidUpdateCycle>> = {
+  icon_d2: { metaPath: "dwd_icon_d2_ruc_native", name: "ICON-D2-RUC", modelName: "ICON-D2" },
+};
+
+/** The rapid update cycle the series of `modelId` begins with, or null. */
+export function rapidUpdateCycle(modelId: string | null | undefined): RapidUpdateCycle | null {
+  return RAPID_UPDATE_CYCLES[(modelId ?? "").toLowerCase()] ?? null;
+}
+
+/**
+ * Newest run of a rapid update cycle from its `meta.json`; null when the request fails (reported) or is aborted. It
+ * never rejects, so it can run alongside the search of the model's own runs.
+ */
+async function fetchRapidUpdateInfo(
+  client: OpenMeteoClient,
+  context: RunSegmentContext,
+  cycle: RapidUpdateCycle,
+): Promise<RunInfo | null> {
+  try {
+    return runInfoFromMeta(await client.fetchMeta(cycle.metaPath, { signal: context.signal }));
+  } catch (error) {
+    if (!context.signal?.aborted) {
+      context.onWarning?.(`Failed to fetch run metadata for '${cycle.metaPath}': ${(error as Error)?.message ?? error}`);
+    }
+    return null;
+  }
+}
+
+/**
+ * Run segments of a series that begins with a rapid update cycle (REQ-930): first its newest run, up to the end of that
+ * run's data, then the model's own segments from there on, each segment naming its model. `segments` are returned
+ * unchanged when the rapid update cycle delivers nothing from `nowMs` on (no metadata, or metadata stuck in the past)
+ * or when the model has no segments.
+ */
+export function withRapidUpdateCycle(
+  segments: RunSegment[],
+  cycle: RapidUpdateCycle,
+  info: RunInfo,
+  dataEndMs: number,
+  nowMs: number,
+): RunSegment[] {
+  if (!segments.length || info.initEpoch === undefined || info.dataEndEpoch === undefined) return segments;
+  const init = info.initEpoch * 1000;
+  const end = info.dataEndEpoch * 1000;
+  if (end <= nowMs || end <= init) return segments;
+  const rapid: RunSegment = {
+    run_init_time: canonicalTimestamp(init),
+    valid_from: null,
+    valid_until: end >= dataEndMs ? null : canonicalTimestamp(end),
+    run_length_hours: Math.floor((end - HOUR_MS - init) / HOUR_MS),
+    model_name: cycle.name,
+  };
+  if (end >= dataEndMs) return [rapid];
+  const following = segments
+    .filter((segment) => !segment.valid_until || normalizeTimestamp(segment.valid_until) > end)
+    .map((segment) => ({
+      ...segment,
+      valid_from:
+        segment.valid_from && normalizeTimestamp(segment.valid_from) > end ? segment.valid_from : canonicalTimestamp(end),
+      model_name: cycle.modelName,
+    }));
+  return [rapid, ...following];
 }
 
 /** Newest run of the ensemble behind the model's precipitation probability, or null. */

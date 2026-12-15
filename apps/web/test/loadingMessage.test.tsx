@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * "Loading forecast…" stands once (REQ-737): in the day slider's box, with a turning refresh symbol before it, at the
- * first load and while a reload runs (refresh button, REQ-637; pull to refresh, REQ-638); the meteogram has no second
- * message. Only while the day slider is switched off the meteogram says it itself.
+ * "Loading forecast…" stands once (REQ-737): on a phone in the day slider's box, with a turning refresh symbol before
+ * it, at the first load and while a reload runs (pull to refresh, REQ-638); the meteogram has no second message. Only
+ * while the day slider is switched off the meteogram says it itself. On a PC and a tablet there is no such box (REQ-955):
+ * the display stands in the place row (updatingMessage.test.tsx).
  */
 import type { ForecastResult } from "@graupel/download";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -15,11 +16,11 @@ import { ConfigProvider, DEFAULT_CONFIG, type GraupelConfig } from "../src/confi
 import { I18nProvider, LANGUAGES, translate, type Language } from "../src/i18n/index.ts";
 import { DaySlider } from "../src/regions/DaySlider/index.ts";
 import { MeteogramPanel } from "../src/regions/MeteogramPanel/index.ts";
-import { UPDATING_DELAY_MS } from "../src/regions/MeteogramPanel/MeteogramPanel.tsx";
 import {
   ChainProvider,
   DaySelectionProvider,
   ForecastProvider,
+  LOADING_DELAY_MS,
   LocationProvider,
   PHONE_QUERY,
   useDaySlider,
@@ -103,7 +104,7 @@ function expectOneMessage(language: Language = "en") {
 
 describe("loading message (REQ-737)", () => {
   it("stands once at the first load, in the day slider's box with the turning symbol before it", async () => {
-    fakeDevice(false);
+    fakeDevice(true);
     const { loader, pending } = pendingLoader();
     renderPage(loader);
     const message = expectOneMessage();
@@ -125,32 +126,25 @@ describe("loading message (REQ-737)", () => {
     }
   });
 
-  it("a reload from the refresh button shows it over the days, not over the chart (REQ-637)", async () => {
+  it("REQ-955: a PC has no box: neither at the first load nor over the days at a reload, nothing over the chart", async () => {
     fakeDevice(false);
     const { loader, pending } = pendingLoader();
     renderPage(loader);
+    // The first load: no box "Horizon", no meteogram meanwhile.
+    expect(screen.queryByTestId("day-slider-empty")).toBeNull();
+    expect(screen.queryByText(translate("en", "forecast.loading"))).toBeNull();
     await act(async () => pending[0]!(forecastFixture()));
     await screen.findByTestId("meteogram-scroll");
-    const box = screen.getByTestId("day-slider-loading");
-    expect(box.hasAttribute("data-loading")).toBe(false);
-    // Only the symbol, hidden, no text while nothing loads.
-    expect(box.textContent).toBe("");
-    expect(box.querySelector("svg.day-slider__loading-icon")).not.toBeNull();
+    expect(screen.queryByTestId("day-slider-loading")).toBeNull();
 
+    // The refresh button's reload (REQ-637): the days and the chart stay, without a box or a card over them.
     fireEvent.click(screen.getByRole("button", { name: "Reload the forecast" }));
-    expect(box.hasAttribute("data-loading")).toBe(true);
-    const message = expectOneMessage();
-    expect(box.contains(message)).toBe(true);
-    // The days stay below it, so the slider keeps its size.
     expect(screen.getAllByTestId("day-card").length).toBeGreaterThan(0);
-    // Still the one message once the reload takes a while: no "Updating" or second message over the chart (REQ-497).
-    await act(() => new Promise((resolve) => setTimeout(resolve, UPDATING_DELAY_MS + 50)));
-    expectOneMessage();
+    await act(() => new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 50)));
+    expect(screen.queryByTestId("day-slider-loading")).toBeNull();
     expect(document.querySelector(".meteogram__status")).toBeNull();
-
+    expect(screen.queryByText(translate("en", "forecast.loading"))).toBeNull();
     await act(async () => pending[1]!(forecastFixture()));
-    expect(box.hasAttribute("data-loading")).toBe(false);
-    expect(screen.queryByTestId("forecast-loading")).toBeNull();
   });
 
   it("a pull to refresh shows the same box; the chart goes straight back (REQ-638)", async () => {
@@ -180,15 +174,15 @@ describe("loading message (REQ-737)", () => {
     expect(card.hasAttribute("data-pull-loading")).toBe(false);
     expect(screen.getByTestId("day-slider-loading").hasAttribute("data-loading")).toBe(true);
     expectOneMessage();
-    await act(() => new Promise((resolve) => setTimeout(resolve, UPDATING_DELAY_MS + 50)));
+    await act(() => new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 50)));
     expectOneMessage();
 
     await act(async () => pending[1]!(forecastFixture()));
     expect(screen.queryByTestId("forecast-loading")).toBeNull();
   });
 
-  it("stands in the meteogram while the day slider is switched off", async () => {
-    fakeDevice(false);
+  it("stands in the meteogram on a phone while the day slider is switched off", async () => {
+    fakeDevice(true);
     const { loader, pending } = pendingLoader();
     renderPage(loader, { config: { ...DEFAULT_CONFIG, daySlider: { enabled: false, days: 7 } } });
     expect(screen.queryByTestId("day-slider-empty")).toBeNull();
@@ -197,9 +191,7 @@ describe("loading message (REQ-737)", () => {
     expect(messages[0]!.closest('[data-region="meteogram"]')).not.toBeNull();
 
     await act(async () => pending[0]!(forecastFixture()));
-    fireEvent.click(await screen.findByRole("button", { name: "Reload the forecast" }));
-    expect(screen.getByTestId("forecast-loading").closest('[data-region="meteogram"]')).not.toBeNull();
-    await act(async () => pending[1]!(forecastFixture()));
+    await screen.findByTestId("meteogram-scroll");
     expect(screen.queryByTestId("forecast-loading")).toBeNull();
   });
 

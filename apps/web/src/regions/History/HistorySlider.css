@@ -34,14 +34,17 @@
   grid-template-columns: repeat(var(--history-fields), minmax(0, 1fr));
 }
 
-/* The strip spans the whole width also when only some fields are filled. */
+/*
+ * The strip spans the whole width also when only some fields are filled. Strip and fields as round as the buttons
+ * (REQ-953).
+ */
 .history-slider__track::before {
   content: "";
   grid-row: 1;
   grid-column: 1 / -1;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 .history-day {
@@ -61,11 +64,16 @@
   color: var(--color-text);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* A phone held upright does not zoom the page (REQ-919, global.css): no pinch here either. */
+:root[data-no-page-zoom] .history-day {
+  touch-action: pan-x pan-y;
 }
 
 .history-day__weekday,

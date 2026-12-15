@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/App.tsx";
 import { AppLayout } from "../src/layout/index.ts";
 import { resetModelChainView, setModelChainVisible } from "../src/state/index.ts";
+import { failRequests, firstLoadEnded } from "./firstLoadEnded.ts";
 
 const REGIONS = ["location", "header", "model-chain", "day-slider", "meteogram", "footer"];
 
@@ -12,20 +13,32 @@ const REGIONS = ["location", "header", "model-chain", "day-slider", "meteogram",
 beforeEach(() => setModelChainVisible(true));
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   window.localStorage.clear();
   resetModelChainView();
 });
 
 describe("App", () => {
-  it("renders all regions in page order", () => {
+  it("REQ-955: during the first load on a PC only the model chain stands below the place row", () => {
     const { container } = render(<App />);
+    const order = [...container.querySelectorAll("[data-region]")].map((el) => el.getAttribute("data-region"));
+    expect(order).toEqual(REGIONS.filter((region) => region !== "day-slider" && region !== "meteogram"));
+    expect(screen.getByTestId("forecast-loading").textContent).toBe("Loading forecast…");
+  });
+
+  it("renders all regions in page order", async () => {
+    failRequests();
+    const { container } = render(<App />);
+    await firstLoadEnded();
     const order = [...container.querySelectorAll("[data-region]")].map((el) => el.getAttribute("data-region"));
     expect(order).toEqual(REGIONS);
   });
 
-  it("has no model chain card while the chain is switched off (REQ-471)", () => {
+  it("has no model chain card while the chain is switched off (REQ-471)", async () => {
     setModelChainVisible(false);
+    failRequests();
     const { container } = render(<App />);
+    await firstLoadEnded();
     const order = [...container.querySelectorAll("[data-region]")].map((el) => el.getAttribute("data-region"));
     expect(order).toEqual(REGIONS.filter((region) => region !== "model-chain"));
     expect(container.querySelector(".model-chain")).toBeNull();
@@ -41,8 +54,10 @@ describe("App", () => {
     expect(screen.getByRole("region", { name: "Location" })).toBeTruthy();
   });
 
-  it("places model chain, day slider and meteogram inside main", () => {
+  it("places model chain, day slider and meteogram inside main", async () => {
+    failRequests();
     render(<App />);
+    await firstLoadEnded();
     const main = screen.getByRole("main");
     const inMain = [...main.querySelectorAll("[data-region]")].map((el) => el.getAttribute("data-region"));
     expect(inMain).toEqual(["model-chain", "day-slider", "meteogram"]);

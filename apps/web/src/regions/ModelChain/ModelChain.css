@@ -180,6 +180,15 @@
   margin: 0 0 var(--space-2);
 }
 
+/* Switch button right after the title (REQ-933): as tall as about two lines, without pushing the lines apart. */
+.model-info__switch.icon-button {
+  width: 2rem;
+  height: 2rem;
+  margin: -0.5rem 0 -0.5rem var(--space-1);
+  vertical-align: middle;
+  color: var(--color-accent);
+}
+
 /*
  * On a phone the details open as a dialog as big as the settings (REQ-719, `dialog--tall`): the title in the heading
  * row, the close button at the top right, the rest in the body, which scrolls when it is longer.

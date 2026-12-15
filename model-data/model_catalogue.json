@@ -3,8 +3,8 @@
     "license": "CC-BY-4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
     "attribution": "Contains data derived from Open-Meteo.com (CC BY 4.0, https://open-meteo.com/). Modified: selected, combined and processed by graupel-gen; see meta.sources.",
-    "generated_by": "graupel-gen 0.5.0 catalog",
-    "generated_at": "2026-11-11T19:36:24Z",
+    "generated_by": "graupel-gen 0.6.0 catalog",
+    "generated_at": "2026-12-12T16:24:57Z",
     "sources": [
       {
         "name": "Open-Meteo OpenAPI forecast.yml",
@@ -457,7 +457,7 @@
       ],
       "meta_path": "ncep_hrrr_conus",
       "ensemble_meta_path": null,
-      "active": false
+      "active": true
     },
     {
       "id": "ncep_nbm_conus",
@@ -482,31 +482,6 @@
       ],
       "pressure_levels_hpa": [],
       "meta_path": "ncep_nbm_conus",
-      "ensemble_meta_path": null,
-      "active": true
-    },
-    {
-      "id": "ncep_nam_conus",
-      "name": "NAM Conus",
-      "short_name": null,
-      "documentation_url": "https://www.emc.ncep.noaa.gov/emc/pages/numerical_forecast_systems/nam.php",
-      "provider": "NOAA",
-      "provider_url": "https://www.noaa.gov",
-      "region": "North America",
-      "spatial_resolution_km": 12.0,
-      "temporal_resolution_hours": 1,
-      "max_forecast_hours": 60,
-      "supported_variables": [
-        "temperature",
-        "apparent_temperature",
-        "wind_speed",
-        "wind_gusts",
-        "wind_direction",
-        "cloud_cover",
-        "precipitation"
-      ],
-      "pressure_levels_hpa": [],
-      "meta_path": "ncep_nam_conus",
       "ensemble_meta_path": null,
       "active": true
     },
@@ -779,7 +754,7 @@
         50,
         30
       ],
-      "meta_path": "dwd_icon",
+      "meta_path": "dwd_icon_global_native",
       "ensemble_meta_path": "dwd_icon_global_eps_native",
       "active": true
     },
@@ -824,7 +799,7 @@
         70,
         50
       ],
-      "meta_path": "dwd_icon_eu",
+      "meta_path": "dwd_icon_eu_native",
       "ensemble_meta_path": "dwd_icon_eu_eps_native",
       "active": true
     },
@@ -865,7 +840,7 @@
         250,
         200
       ],
-      "meta_path": "dwd_icon_d2",
+      "meta_path": "dwd_icon_d2_native",
       "ensemble_meta_path": "dwd_icon_d2_eps_native",
       "active": true
     },
@@ -975,7 +950,7 @@
         20,
         10
       ],
-      "meta_path": "cmc_gem_gdps",
+      "meta_path": "cmc_gem_gdps_15km",
       "ensemble_meta_path": "cmc_gem_geps",
       "active": true
     },
@@ -1029,7 +1004,7 @@
         20,
         10
       ],
-      "meta_path": "cmc_gem_rdps",
+      "meta_path": "cmc_gem_rdps_10km",
       "ensemble_meta_path": null,
       "active": true
     },

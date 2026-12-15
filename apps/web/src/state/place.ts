@@ -37,7 +37,7 @@ export function samePlace(a: Pick<Place, "lat" | "lon">, b: Pick<Place, "lat" | 
   return placeKey(a) === placeKey(b);
 }
 
-/** Whether a value read from storage or a file is a usable place. */
+/** Whether a value read from storage or a file is a usable place (a `fallbackElevation` that is no number is ignored). */
 export function isPlace(value: unknown): value is Place {
   if (typeof value !== "object" || value === null) return false;
   const { name, lat, lon, elevation } = value as Record<string, unknown>;
@@ -53,6 +53,8 @@ export function isPlace(value: unknown): value is Place {
   );
 }
 
+const finiteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
 /**
  * Only the fields of `Place` (drops region, country and other extras of a search result); a place without own name
  * gets the empty name (`ownName`).
@@ -60,6 +62,58 @@ export function isPlace(value: unknown): value is Place {
 export function toPlace(place: Place): Place {
   const result: Place = { name: ownName(place) ?? "", lat: place.lat, lon: place.lon };
   if (place.elevation !== undefined) result.elevation = place.elevation;
+  if (finiteNumber(place.fallbackElevation)) result.fallbackElevation = place.fallbackElevation;
+  return result;
+}
+
+/** The place with the elevation the elevation API gave at its coordinates (REQ-952); no stand-in any more. */
+export function withTerrainElevation<T extends Place>(place: T, elevation: number): T {
+  const result: T = { ...place, elevation };
+  delete result.fallbackElevation;
+  return result;
+}
+
+/**
+ * The place once the elevation API had no value (REQ-952): its `fallbackElevation` shown in its stead, or `null`
+ * without one (the elevation stays unknown, "n/a").
+ */
+export function withFallbackElevation<T extends Place>(place: T): T | null {
+  return place.fallbackElevation === undefined ? null : { ...place, elevation: place.fallbackElevation };
+}
+
+/**
+ * Marks a stored place whose `elevation` may be shown as it is (REQ-952): written with every place stored since then
+ * that has an elevation of its own (terrain model or configuration), not with one that only shows its stand-in.
+ */
+export const ELEVATION_CHECKED_KEY = "elevationChecked";
+
+/** A place as stored in `localStorage` (REQ-952): `elevationChecked` when its elevation needs no new request. */
+export type StoredPlace<T extends Place = Place> = T & { [ELEVATION_CHECKED_KEY]?: true };
+
+/** A place to store (REQ-952): marked `elevationChecked` when its elevation is its own, not the stand-in. */
+export function toStoredPlace<T extends Place>(place: T): StoredPlace<T> {
+  const result: StoredPlace<T> = { ...place };
+  delete result[ELEVATION_CHECKED_KEY];
+  if (place.elevation !== undefined && place.fallbackElevation === undefined) result[ELEVATION_CHECKED_KEY] = true;
+  return result;
+}
+
+/**
+ * A place read from `localStorage` (REQ-952): an elevation stored without `elevationChecked` (stored before, perhaps
+ * from the place search, or the stand-in shown after the elevation API had none) is only the stand-in now, so the
+ * elevation API is asked again for it; other fields stay as stored.
+ */
+export function fromStoredPlace<T extends Place>(place: StoredPlace<T>): T {
+  const { [ELEVATION_CHECKED_KEY]: checked, ...rest } = place;
+  const result = rest as unknown as T;
+  if (checked === true && result.elevation !== undefined) {
+    delete result.fallbackElevation;
+    return result;
+  }
+  if (result.elevation !== undefined) {
+    if (!finiteNumber(result.fallbackElevation)) result.fallbackElevation = result.elevation;
+    delete result.elevation;
+  }
   return result;
 }
 

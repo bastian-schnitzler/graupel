@@ -106,7 +106,8 @@
   min-width: 0;
   /*
    * A double tap selects the whole period instead of zooming (REQ-485); a sideways drag marks days instead of
-   * panning (REQ-490), while the page still scrolls up and down and can be pinch-zoomed.
+   * panning (REQ-490), while the page still scrolls up and down and can be pinch-zoomed (not on a phone held upright,
+   * REQ-919, below).
    */
   touch-action: pan-y pinch-zoom;
   user-select: none;
@@ -301,6 +302,12 @@
   touch-action: pan-y pinch-zoom;
 }
 
+/* A phone held upright does not zoom the page (REQ-919, global.css): the days keep only scrolling up and down. */
+:root[data-no-page-zoom] .day-card,
+:root[data-no-page-zoom] .day-slider__marker--whole .day-slider__body {
+  touch-action: pan-y;
+}
+
 .day-slider__marker--dragging .day-slider__body {
   cursor: grabbing;
 }
@@ -339,6 +346,10 @@
   }
 }
 
+/*
+ * In the desktop's card the box meets the label "Horizon" on its left without room: that side stays square, the right
+ * one follows the card (REQ-953). Without the card (phones, tablets, `--bare`, below) it is round like the buttons.
+ */
 .day-slider__empty {
   display: flex;
   flex: 1 1 auto;
@@ -423,18 +434,18 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
   animation: none;
 }
 
-/* On phones over the strip, as round as it is (REQ-548). */
+/* On phones over the strip, as round as it is (REQ-548) and as the buttons (REQ-953). */
 @container day-slider (width < 40rem) {
   .day-slider__loading {
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
   }
 }
 
 /* Tablet (REQ-728, REQ-742): the same rules by the class, without style queries. */
 :where(.app--tablet) .day-slider__loading {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 @keyframes day-slider-loading-turn {
@@ -562,9 +573,9 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
   }
 
   /*
-   * REQ-548: the strip is one rounded surface; each day shows its weekday's abbreviation (its first two letters where
-   * that does not fit, REQ-626) over the day of the month, both centred in the column. Proportional digits, so a narrow
-   * "1" sits in the middle like the other digits.
+   * REQ-548: the strip is one rounded surface, as round as the buttons above it (REQ-953); each day shows its weekday's
+   * abbreviation (its first two letters where that does not fit, REQ-626) over the day of the month, both centred in
+   * the column. Proportional digits, so a narrow "1" sits in the middle like the other digits.
    */
   .day-slider__track::before {
     content: "";
@@ -572,7 +583,7 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
     grid-column: 1 / -1;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
   }
 
   .day-slider__track .day-card {
@@ -650,15 +661,15 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
   }
 
   .day-slider__track .day-card--first {
-    border-radius: var(--radius-md) 0 0 var(--radius-md);
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
   }
 
   .day-slider__track .day-card--last {
-    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   }
 
   .day-slider__track .day-card--first.day-card--last {
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
   }
 
   .day-slider__marker {
@@ -682,7 +693,7 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
         )
         center / 100% 0.375rem no-repeat,
       var(--color-accent);
-    border-radius: 0.1875rem 0.1875rem 0.4375rem 0.4375rem;
+    border-radius: var(--radius-grip-top) var(--radius-grip-top) var(--radius-grip-bottom) var(--radius-grip-bottom);
   }
 }
 
@@ -791,9 +802,9 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
 }
 
 /*
- * REQ-548: the strip is one rounded surface; each day shows its weekday's abbreviation (its first two letters where
- * that does not fit, REQ-626) over the day of the month, both centred in the column. Proportional digits, so a narrow
- * "1" sits in the middle like the other digits.
+ * REQ-548: the strip is one rounded surface, as round as the buttons above it (REQ-953); each day shows its weekday's
+ * abbreviation (its first two letters where that does not fit, REQ-626) over the day of the month, both centred in the
+ * column. Proportional digits, so a narrow "1" sits in the middle like the other digits.
  */
 :where(.app--tablet) .day-slider__track::before {
   content: "";
@@ -801,7 +812,7 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
   grid-column: 1 / -1;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 :where(.app--tablet) .day-slider__track .day-card {
@@ -879,15 +890,15 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
 }
 
 :where(.app--tablet) .day-slider__track .day-card--first {
-  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 
 :where(.app--tablet) .day-slider__track .day-card--last {
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 :where(.app--tablet) .day-slider__track .day-card--first.day-card--last {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 :where(.app--tablet) .day-slider__marker {
@@ -911,7 +922,7 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
       )
       center / 100% 0.375rem no-repeat,
     var(--color-accent);
-  border-radius: 0.1875rem 0.1875rem 0.4375rem 0.4375rem;
+  border-radius: var(--radius-grip-top) var(--radius-grip-top) var(--radius-grip-bottom) var(--radius-grip-bottom);
 }
 
 /*
@@ -930,6 +941,11 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
 
   .day-slider-card__label {
     display: none;
+  }
+
+  /* Without the card the box stands free, round like the buttons (REQ-953). */
+  .day-slider__empty {
+    border-radius: var(--radius-sm);
   }
 
   /*
@@ -958,6 +974,10 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
   display: none;
 }
 
+:where(.app--tablet) .day-slider__empty {
+  border-radius: var(--radius-sm);
+}
+
 /*
  * REQ-607, REQ-615: as much room from the place row (or the chains) to the strip as from the row of the grips to the
  * meteogram's first row, 10 instead of the page's 12 px: the slider takes 2 px of the gap back above and below it.
@@ -984,4 +1004,8 @@ html[data-meteogram-pull] .day-slider__loading:not([data-loading]) {
 
 .day-slider-card--bare .day-slider-card__label {
   display: none;
+}
+
+.day-slider-card--bare .day-slider__empty {
+  border-radius: var(--radius-sm);
 }

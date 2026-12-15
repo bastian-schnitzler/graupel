@@ -20,7 +20,7 @@ export async function runSmoke(): Promise<void> {
     },
     sun: { daily: { time: ["2026-10-26"], sunrise: ["2026-10-26T06:10"], sunset: ["2026-10-26T15:55"] } },
     meta: {
-      dwd_icon_d2: {
+      dwd_icon_d2_native: {
         last_run_initialisation_time: (nowHour - 3 * HOUR_MS) / 1000,
         data_end_time: (nowHour + 45 * HOUR_MS) / 1000,
         update_interval_seconds: 10800,

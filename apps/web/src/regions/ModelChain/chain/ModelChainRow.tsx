@@ -42,6 +42,8 @@ export interface ModelChainRowProps {
   kind?: ChainKind;
   /** Shown instead of the cards when the chain is empty. */
   emptyMessage?: string;
+  /** Catalogue ids of switched models (REQ-934): their cards take the orange instead of the blue. Weather chain only. */
+  switchedModels?: ReadonlySet<string>;
 }
 
 export function ModelChainRow({
@@ -58,6 +60,7 @@ export function ModelChainRow({
   testIdPrefix = "",
   kind = "main",
   emptyMessage,
+  switchedModels,
 }: ModelChainRowProps) {
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
   const toggleTooltip = useCallback((key: string) => setActiveTooltip((prev) => (prev === key ? null : key)), []);
@@ -81,7 +84,11 @@ export function ModelChainRow({
     onReset,
     onPreview,
   });
-  const shades = useChainShades(segments.length, kind);
+  const shades = useChainShades(
+    segments.length,
+    kind,
+    segments.map((segment) => segment.model.id !== undefined && switchedModels?.has(segment.model.id) === true),
+  );
   const shownSpans = moving ? undefined : spans;
 
   return (

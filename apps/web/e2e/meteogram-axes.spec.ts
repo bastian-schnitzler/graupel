@@ -8,8 +8,9 @@
  * page, the full-screen view and the copied picture show both.
  *
  * The fake forecast keeps its precipitation (1.2 mm every 7th hour) and gets wind up to 35 km/h with gusts up to
- * 70 km/h, so the wind axis reaches 75 km/h. The picture is checked in the SVG the export rasterises (recorded from
- * `XMLSerializer`); that a PNG reached the clipboard is checked as well.
+ * 45 km/h, so the wind axis reaches 75 km/h: since REQ-950 its maximum lies at the top edge of the area, the smallest
+ * step that keeps the gusts below the arrows (50 km/h would not, in any of the views). The picture is checked in the
+ * SVG the export rasterises (recorded from `XMLSerializer`); that a PNG reached the clipboard is checked as well.
  */
 import { expect, test, type Locator, type Page, ownDevice } from "./fixtures.ts";
 import { fakeForecast } from "./openMeteo.ts";
@@ -17,9 +18,9 @@ import { fakeForecast } from "./openMeteo.ts";
 const APP = "http://localhost:4175/";
 const COPY = "Copy the meteogram as a picture";
 
-/** Wind (km/h) of these tests: 15 to 35 km/h, gusts 50 to 70 km/h. */
+/** Wind (km/h) of these tests: 15 to 35 km/h, gusts 25 to 45 km/h. */
 const wind = (index: number) => Math.round(250 + 100 * Math.sin(index / 5)) / 10;
-const gusts = (index: number) => Math.round(600 + 100 * Math.sin(index / 5)) / 10;
+const gusts = (index: number) => Math.round(350 + 100 * Math.sin(index / 5)) / 10;
 
 /** What a chart (or a picture's SVG) shows of the two axes; two-line labels (value, unit below) joined by a space. */
 interface Axes {

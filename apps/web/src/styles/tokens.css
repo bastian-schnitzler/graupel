@@ -31,8 +31,23 @@
   --space-4: 1rem;
   --space-6: 1.5rem;
 
+  /*
+   * Corner radii (REQ-953), the only fixed values of border-radius in the website's CSS (test/borderRadius.test.ts).
+   * `--radius-sm`: every control (buttons, split buttons, select and input fields, menu items, the strips of the day
+   * and history sliders with their selection, loading and notice boxes in the row of the controls), as the search
+   * field of the place row. `--radius-md`: larger surfaces (cards of the regions and model chains, the desktop's day
+   * slider card, dialogs, popups, the legend, the phone's menu). Round buttons take 50 %, pills 999px.
+   */
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
+  /* The day slider's tabs on phones and tablets (REQ-548): flatter at the strip, rounder at their free end. */
+  --radius-grip-top: 0.1875rem;
+  --radius-grip-bottom: 0.4375rem;
+  /*
+   * A rounded element close inside a rounded frame: the frame's radius less the room between them, at least 0, so the
+   * curves run parallel (REQ-953). The map switch's icon 4 px inside the 2 px border of its tile.
+   */
+  --radius-map-switch-icon: max(0px, calc(var(--radius-md) - 0.125rem - var(--space-1)));
   --shadow-surface: 0 1px 2px rgb(0 0 0 / 0.06);
 
   --page-max-width: 80rem;

@@ -12,11 +12,11 @@ import { NoticesProvider } from "../src/components/ErrorCards.tsx";
 import { I18nProvider, LANGUAGES, type Language } from "../src/i18n/index.ts";
 import { DaySlider } from "../src/regions/DaySlider/index.ts";
 import { MeteogramPanel } from "../src/regions/MeteogramPanel/index.ts";
-import { UPDATING_DELAY_MS } from "../src/regions/MeteogramPanel/MeteogramPanel.tsx";
 import {
   ChainProvider,
   DaySelectionProvider,
   ForecastProvider,
+  LOADING_DELAY_MS,
   LocationProvider,
   fitSelection,
   forecastDays,
@@ -26,9 +26,16 @@ import {
   selectionRange,
   startOfLocalDay,
   useChainSelection,
+  useLoadingIndicator,
   type ForecastLoader,
 } from "../src/state/index.ts";
 import { FIXTURE_END, FIXTURE_NOW, FIXTURE_START, forecastFixture } from "./forecastFixture.ts";
+
+/** What the page's loading display shows (REQ-955): the event of the shown load, or nothing. */
+function LoadingProbe() {
+  const { shown, event } = useLoadingIndicator();
+  return <output data-testid="loading-probe">{shown ? event : ""}</output>;
+}
 
 afterEach(() => {
   cleanup();
@@ -618,7 +625,8 @@ describe("Meteogram panel", () => {
         </I18nProvider>
       </ConfigProvider>,
     );
-    const card = screen.getByTestId("meteogram-card");
+    // On a PC the card stands once the first load has ended (REQ-955).
+    const card = await screen.findByTestId("meteogram-card");
     expect(within(card).queryByRole("heading")).toBeNull();
     expect(screen.getByRole("region", { name: "Meteogramm" })).toBe(card);
     expect(card.querySelector('[data-region="day-slider"]')).toBeNull();
@@ -670,10 +678,15 @@ describe("Meteogram panel", () => {
           release = () => (fail ? reject(new Error("offline")) : resolve(forecastFixture()));
         }),
     );
-    renderPage({ loader });
-    expect(screen.getByTestId("forecast-loading").textContent).toBe("Loading forecast…");
-    expect(screen.getByTestId("day-slider-empty").textContent).toBe("Loading forecast…");
+    renderPage({ loader, children: <LoadingProbe /> });
+    // REQ-955: on a PC the first load shows in the place row; no box "Horizon" and no meteogram meanwhile.
+    expect(screen.getByTestId("loading-probe").textContent).toBe("first");
+    expect(screen.queryByTestId("day-slider-empty")).toBeNull();
+    expect(screen.queryByTestId("meteogram-card")).toBeNull();
     await act(async () => release());
+    // "No forecast available." stays after an error (REQ-739, REQ-740).
+    expect(screen.getByTestId("day-slider-empty").textContent).toBe("No forecast available.");
+    expect(screen.getByTestId("loading-probe").textContent).toBe("");
     // The message is an error card (REQ-492); in place only the retry button.
     expect(screen.getByRole("alert").textContent).toBe("The forecast could not be loaded.");
     expect(screen.getByTestId("forecast-error").textContent).toBe("Try again");
@@ -682,12 +695,15 @@ describe("Meteogram panel", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(loader).toHaveBeenCalledTimes(2);
     expect(loader.mock.calls[1]![0].refresh).toBe(true);
+    // A first load again, without a forecast (REQ-955).
+    expect(screen.getByTestId("loading-probe").textContent).toBe("first");
+    expect(screen.queryByTestId("day-slider-empty")).toBeNull();
     await act(async () => release());
     expect(screen.queryByRole("alert")).toBeNull();
     expect(await screen.findAllByTestId("day-card")).toHaveLength(7);
   });
 
-  it("shows \"Updating\" over the chart only when a new load takes a while (REQ-497)", async () => {
+  it("REQ-955: another chain shows the loading display only when its load takes a while, never over the chart (REQ-497)", async () => {
     let release: () => void = () => {};
     const loader = vi.fn<ForecastLoader>(
       () => new Promise((resolve) => (release = () => resolve(forecastFixture()))),
@@ -706,30 +722,39 @@ describe("Meteogram panel", () => {
         </button>
       );
     }
-    renderPage({ loader, children: <Reload /> });
+    renderPage({
+      loader,
+      children: (
+        <>
+          <Reload />
+          <LoadingProbe />
+        </>
+      ),
+    });
     await act(async () => release());
     expect(await screen.findAllByTestId("day-card")).toHaveLength(7);
-    expect(screen.queryByTestId("forecast-loading")).toBeNull();
+    expect(screen.getByTestId("loading-probe").textContent).toBe("");
 
     vi.useFakeTimers();
     try {
       // A quick rebuild shows nothing.
       fireEvent.click(screen.getByRole("button", { name: "reload" }));
-      act(() => vi.advanceTimersByTime(UPDATING_DELAY_MS - 50));
-      expect(screen.queryByTestId("forecast-loading")).toBeNull();
+      act(() => vi.advanceTimersByTime(LOADING_DELAY_MS - 50));
+      expect(screen.getByTestId("loading-probe").textContent).toBe("");
       await act(async () => release());
-      act(() => vi.advanceTimersByTime(UPDATING_DELAY_MS));
-      expect(screen.queryByTestId("forecast-loading")).toBeNull();
+      act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      expect(screen.getByTestId("loading-probe").textContent).toBe("");
 
-      // A slow one shows the message as an overlay above the chart, which stays in place.
+      // A slow one shows the display (in the place row on a PC), nothing over the chart, which stays in place.
       fireEvent.click(screen.getByRole("button", { name: "reload" }));
-      act(() => vi.advanceTimersByTime(UPDATING_DELAY_MS));
-      const message = screen.getByTestId("forecast-loading");
-      expect(message.textContent).toBe("Updating forecast…");
-      expect(message.classList.contains("meteogram__status--overlay")).toBe(true);
+      act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+      expect(screen.getByTestId("loading-probe").textContent).toBe("chain");
+      expect(screen.queryByTestId("forecast-loading")).toBeNull();
+      expect(document.querySelector(".meteogram__status")).toBeNull();
+      expect(screen.queryByTestId("day-slider-loading")).toBeNull();
       expect(document.querySelector("svg.meteogram-svg-integrated")).not.toBeNull();
       await act(async () => release());
-      expect(screen.queryByTestId("forecast-loading")).toBeNull();
+      expect(screen.getByTestId("loading-probe").textContent).toBe("");
     } finally {
       vi.useRealTimers();
     }

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * Change of place (REQ-751): on a phone and a tablet the place field shows a turning refresh symbol instead of the GPS
- * symbol (crosshair) until the new place's forecast is there; no box over the meteogram, the previous place's slider,
- * legend and chart stay meanwhile. The first load and the pull to refresh keep the day slider's box (REQ-737). With
- * `prefers-reduced-motion` the symbol stands still. The desktop keeps "Updating forecast…" over the chart (REQ-497).
+ * Change of place (REQ-751, REQ-955): on a phone the place field shows a turning refresh symbol instead of the GPS
+ * symbol (crosshair) once the load takes longer than 0.4 s, until the new place's forecast is there; no text, no box
+ * over the meteogram, the previous place's slider, legend and chart stay meanwhile. The first load and the pull to
+ * refresh keep the day slider's box (REQ-737). With `prefers-reduced-motion` the symbol stands still. A PC and a tablet
+ * keep the crosshair and show "Loading forecast…" in the place row's free room (REQ-940, REQ-955).
  */
 import { expect, onlyIn, test, type Page } from "./fixtures.ts";
 import { fakeForecast } from "./openMeteo.ts";
@@ -74,10 +75,12 @@ async function chooseMatterhorn(page: Page) {
   await expect(location(page).getByRole("combobox")).toHaveValue("Matterhorn");
 }
 
-test.describe("phone and tablet (REQ-751)", () => {
-  onlyIn(["phone", "tablet"], "the turning symbol in the place field belongs to the phone's design (REQ-728)");
+test.describe("phone (REQ-751, REQ-955)", () => {
+  onlyIn("phone", "the turning symbol in the place field is the phone's; a tablet shows the place row's display (REQ-955)");
 
-  test("a new place turns the field's symbol; no box over the chart, the previous chart stays", async ({ page }) => {
+  test("REQ-955: a new place turns the field's symbol; no text, no box over the chart, the previous chart stays", async ({
+    page,
+  }) => {
     await open(page);
     const place = page.getByTestId("meteogram-place");
     const before = await place.textContent();
@@ -92,7 +95,7 @@ test.describe("phone and tablet (REQ-751)", () => {
     await expect(gps(page)).toHaveAttribute("data-loading", "");
     await expect(fieldIcon(page)).toBeVisible();
     expect((await motion(page)).animation).toBe("location-loading-turn");
-    // Also once the load takes a while (REQ-497's delay is 400 ms): no box or message over the slider or the chart.
+    // Also once the load takes a while: no box or message over the slider or the chart.
     await page.waitForTimeout(600);
     await expect(fieldIcon(page)).toHaveAttribute("data-icon", "refresh");
     await expect(message(page)).toHaveCount(0);
@@ -156,15 +159,17 @@ test.describe("phone and tablet (REQ-751)", () => {
   });
 });
 
-test.describe("desktop (REQ-497)", () => {
-  onlyIn("desktop", "the desktop keeps its message over the chart; the place field's symbol is the phone design's");
+test.describe("desktop and tablet (REQ-940, REQ-955)", () => {
+  onlyIn(["desktop", "tablet"], "the place row's display is a PC's and a tablet's; the field's symbol is the phone's");
 
-  test("a new place keeps the crosshair and shows \"Updating forecast…\" over the chart", async ({ page }) => {
+  test("REQ-955: a new place keeps the crosshair and shows \"Loading forecast…\" in the place row", async ({ page }) => {
     await open(page);
     holdAnswers();
     await chooseMatterhorn(page);
-    await expect(message(page)).toHaveText("Updating forecast…");
-    await expect(page.locator('[data-region="meteogram"]').getByTestId("forecast-loading")).toBeVisible();
+    await expect(message(page)).toHaveText("Loading forecast…");
+    await expect(location(page).getByTestId("header-status-slot").getByTestId("forecast-loading")).toBeVisible();
+    await expect(box(page)).toHaveCount(0);
+    await expect(page.locator('[data-region="meteogram"]').getByTestId("forecast-loading")).toHaveCount(0);
     await expect(fieldIcon(page)).toHaveAttribute("data-icon", "gps");
     await expect(gps(page)).not.toHaveAttribute("data-loading");
     release();

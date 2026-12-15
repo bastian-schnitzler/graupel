@@ -27,7 +27,8 @@ export function ModelChain() {
   const t = useT();
   const cards = useChainCardsVisible();
   const shown = cards.weather || cards.cloud;
-  const { models, cloudModels, resolved, status, available, setChain, setAuto } = useChainSelection();
+  const { models, cloudModels, resolved, baseModels, status, available, setChain, setAuto, switchedModels } =
+    useChainSelection();
   const forecast = useForecast();
   useErrorNotice("modelChain", shown && status === "error" ? "modelChain.error" : null);
 
@@ -71,8 +72,9 @@ export function ModelChain() {
     forecast.setPreview(
       moved && { models, cloudModels: mergeMovedChain(cloudModels, view.cloud, moved), moving: "cloud" },
     );
-  // REQ-498: one boundary back to the auto chain; when no moved boundary is left, back to auto mode.
-  const autoMain = resolved?.main_model_chain ?? [];
+  // REQ-498: one boundary back to the auto chain (with its switched models, REQ-933); when no moved boundary is left,
+  // back to that chain.
+  const autoMain = baseModels;
   const autoCloud = resolved?.cloud_model_chain ?? [];
   const backToAuto = (main: WeatherModel[], cloud: WeatherModel[]) =>
     sameBoundaries(main, autoMain) && sameBoundaries(cloud, autoCloud);
@@ -104,6 +106,7 @@ export function ModelChain() {
           {...(view.mainSpans ? { spans: view.mainSpans } : {})}
           showTotalHours={false}
           emptyMessage={t("modelChain.emptyView")}
+          switchedModels={switchedModels}
         />
       )}
       {cards.cloud && (

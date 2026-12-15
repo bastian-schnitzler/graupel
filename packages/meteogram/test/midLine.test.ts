@@ -19,6 +19,7 @@ import {
   resolveChartLayout,
   validateChartLayout,
 } from "../src/layouts/resolution";
+import { getAxisPreset, WIND_AXIS_STEPS } from "../src/layouts/seriesPresets";
 import type { ChartLayout, LayoutArea, LayoutAxis } from "../src/layouts/types";
 import { axisLabelBox, MID_LABEL_GAP, midLabelCrowds } from "../src/render/axisLabels";
 import { MID_LINE_DASH_ARRAY } from "../src/render/chartArea";
@@ -176,10 +177,72 @@ describe("guide line at half the wind axis (REQ-653)", () => {
   });
 });
 
+describe("wind axis up to the top edge (REQ-949)", () => {
+  const clearanceOf = (scene: ReturnType<typeof wind>["scene"]) =>
+    getAxisPreset("wind_speed").arrowClearance!(scene.pixelLayout.windIconScaleY);
+  /** Highest gust of a fixture. */
+  const highestGust = (input: typeof powerInput) =>
+    Math.max(
+      ...input.series
+        .filter((point) => point.variable === "wind_gusts" && point.value !== null)
+        .map((point) => point.value!),
+    );
+
+  for (const [name, input, base] of [
+    ["power", powerInput, powerOptions],
+    ["normal", normalInput, normalOptions],
+  ] as const) {
+    it(`puts the maximum at the area's top edge and 0 at its bottom edge (${name})`, () => {
+      const { scale, geometry } = wind({}, input, base);
+      expect(scale.paddingTop).toBe(0);
+      expect(valueToY(scale, scale.max)).toBeCloseTo(geometry.top, 6);
+      expect(valueToY(scale, 0)).toBeCloseTo(geometry.bottom, 6);
+    });
+
+    it(`draws the guide line in the middle of the area (${name})`, () => {
+      const { line, geometry, scale } = wind({}, input, base);
+      expect(Number(line!.attrs["data-value"])).toBe(scale.max / 2);
+      expect(Number(line!.attrs.y1)).toBeCloseTo((geometry.top + geometry.bottom) / 2, 1);
+    });
+
+    it(`keeps the highest gust below the arrows on the smallest step that allows it (${name})`, () => {
+      const { scale, geometry, scene } = wind({}, input, base);
+      const lowerEdge = geometry.top + clearanceOf(scene);
+      const gust = highestGust(input);
+      expect(valueToY(scale, gust)).toBeGreaterThanOrEqual(lowerEdge - 1e-6);
+      // The next smaller step would push the gust into the arrows.
+      const index = WIND_AXIS_STEPS.indexOf(scale.max);
+      expect(index).toBeGreaterThan(0);
+      const smaller = { ...scale, max: WIND_AXIS_STEPS[index - 1]! };
+      expect(valueToY(smaller, gust)).toBeLessThan(lowerEdge);
+    });
+  }
+
+  it("moves to the next step exactly when the highest gust would reach into the arrows", () => {
+    const { scale, geometry, scene } = wind({ layout: POWER_LAYOUT });
+    const height = geometry.bottom - geometry.top;
+    const fill = (height - clearanceOf(scene)) / height;
+    // A gust just below the limit of the 40 km/h step keeps it, one just above takes 50 km/h.
+    const at = (gust: number) =>
+      wind(
+        { layout: POWER_LAYOUT },
+        {
+          ...powerInput,
+          series: powerInput.series.map((point) =>
+            point.variable === "wind_gusts" && point.value !== null ? { ...point, value: Math.min(point.value, gust) } : point,
+          ),
+        },
+      ).scale.max;
+    expect(scale.min).toBe(0);
+    expect(at(40 * fill - 0.01)).toBe(40);
+    expect(at(40 * fill + 0.01)).toBe(50);
+  });
+});
+
 describe("label of the guide line (REQ-653, DEC-060)", () => {
   it("reads 38 km/h at a 75 km/h axis (line at 37.5 km/h)", () => {
-    // The normal fixture's wind reaches the 75 km/h step.
-    const { scale, line, label, max } = wind({}, normalInput, normalOptions);
+    // A 75 km/h axis (since REQ-949 the normal fixture's own wind axis reaches the 100 km/h step).
+    const { scale, line, label, max } = wind({ layout: windLayout({ range: "fixed", min: 0, max: 75 }) });
     expect(scale.max).toBe(75);
     expect(textContent(max!)).toBe("75 km/h");
     expect(Number(line!.attrs["data-value"])).toBe(37.5);
@@ -198,8 +261,8 @@ describe("label of the guide line (REQ-653, DEC-060)", () => {
       expect(Number(line!.attrs["data-value"])).toBe(value);
       expect(textContent(label!), `${max}`).toBe(text);
     }
-    // The power fixture's own axis.
-    expect(textContent(wind().label!)).toBe("20 km/h");
+    // The power fixture's own axis (50 km/h since REQ-949).
+    expect(textContent(wind().label!)).toBe("25 km/h");
   });
 
   it("is centred on the line", () => {
@@ -249,7 +312,7 @@ describe("label of the guide line (REQ-653, DEC-060)", () => {
     for (const align of ["plot", "edge", "inside"] as const) {
       const padding = align === "inside" ? INSIDE.padding : undefined;
       const { label, line } = wind({ axisLabels: { unit: "below", align }, padding });
-      expect(lines(label!)).toEqual(["20", "km/h"]);
+      expect(lines(label!)).toEqual(["25", "km/h"]);
       const box = axisLabelBox(Number(label!.attrs.y), 2, AXIS_FONT, "top");
       expect((box.top + box.bottom) / 2).toBeCloseTo(Number(line!.attrs.y1), 1);
     }
@@ -269,7 +332,8 @@ describe("label of the guide line (REQ-653, DEC-060)", () => {
         expect(min).toBeDefined();
         const lineCount = unit === "below" ? 2 : 1;
         const maxBox = axisLabelBox(Number(max!.attrs.y), lineCount, AXIS_FONT, "top");
-        const minBox = axisLabelBox(Number(min!.attrs.y), lineCount, AXIS_FONT, "bottom");
+        // `y` of a drawn label is the baseline of its first line, also for the minimum.
+        const minBox = axisLabelBox(Number(min!.attrs.y), lineCount, AXIS_FONT, "top");
         const height = axisLabelBox(0, lineCount, AXIS_FONT, "top");
         const centre = valueToY(scale, scale.max / 2);
         const midBox = { top: centre - (height.bottom - height.top) / 2, bottom: centre + (height.bottom - height.top) / 2 };

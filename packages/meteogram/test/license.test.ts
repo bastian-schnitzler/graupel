@@ -69,10 +69,15 @@ describe("license (MPL-2.0)", () => {
   it("names the inlined Lucide icons with their ISC license", () => {
     const notice = readFileSync(join(PACKAGE_DIR, "THIRD_PARTY_LICENSES.md"), "utf8");
     expect(notice).toMatch(/CloudLightning/);
+    // REQ-924: the large bolt "zap" instead of the hail cloud.
+    expect(notice).toMatch(/`Zap`/);
+    // The reference SVGs (test fixtures) still hold the hail cloud.
     expect(notice).toMatch(/CloudHail/);
     expect(notice).toMatch(/ISC License/);
     const layer = readFileSync(join(PACKAGE_DIR, "src", "render", "thunderstormIconLayer.ts"), "utf8");
     expect(layer).toMatch(/Lucide[\s\S]*@license ISC/);
+    expect(layer).toMatch(/"zap" and "cloud-lightning" from Lucide/);
+    expect(layer).not.toMatch(/cloud-hail/);
   });
 
   it("contains no fonts, image assets or GPL material", () => {

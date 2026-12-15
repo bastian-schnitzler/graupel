@@ -118,8 +118,9 @@ describe("stored earlier with the name (REQ-765)", () => {
   it("renames old favourites called 'My location' in any language on load", () => {
     window.localStorage.setItem(
       FAVORITES_STORAGE_KEY,
+      // The elevation with the mark that it needs no new request (REQ-952), so only the name is at stake here.
       JSON.stringify([
-        { name: "Mein Standort", lat: 47.1235, lon: 11.6543, elevation: 600 },
+        { name: "Mein Standort", lat: 47.1235, lon: 11.6543, elevation: 600, elevationChecked: true },
         { name: "Ma position", lat: 46.5, lon: 11.25 },
         { name: "Innsbruck", lat: 47.2627, lon: 11.3945 },
       ]),
@@ -140,7 +141,8 @@ describe("stored earlier with the name (REQ-765)", () => {
   it("names a remembered place 'Mein Standort' by its coordinates on load", () => {
     window.localStorage.setItem(
       LAST_PLACE_STORAGE_KEY,
-      JSON.stringify({ name: "Mein Standort", lat: 47.1235, lon: 11.6543, elevation: 600 }),
+      // With the mark of an elevation that needs no new request (REQ-952): only the name is at stake here.
+      JSON.stringify({ name: "Mein Standort", lat: 47.1235, lon: 11.6543, elevation: 600, elevationChecked: true }),
     );
     expect(readLastPlace()).toEqual({ name: "", lat: 47.1235, lon: 11.6543, elevation: 600 });
     // Start place "last" (the default): the page opens with it, shown by its coordinates.

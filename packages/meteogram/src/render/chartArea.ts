@@ -135,6 +135,13 @@ export interface ChartAreaContext {
 /** Dash pattern of the guide line at half an axis (`midLine`, REQ-653). */
 export const MID_LINE_DASH_ARRAY = "4 3";
 
+/**
+ * Join of every line path of the areas (curves, dashed pieces, spread lines, stop markers; REQ-916): round,
+ * so no corner reaches beyond the stroke width. Without it SVG joins with `miter`, and a dash running over a sharp bend
+ * (temperatures going up and down from hour to hour) ended in a long spike.
+ */
+export const LINE_JOIN = "round";
+
 /** Rounds a label position to 1/100 unit, so computed baselines stay short in the SVG. */
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
@@ -588,6 +595,7 @@ export function chartArea({ geometry, scales, context }: ChartAreaProps): VNode 
         "stroke-width": strokeWidth,
         "stroke-dasharray": dashArray,
         "stroke-linecap": dashArray ? undefined : preset.lineCap,
+        "stroke-linejoin": LINE_JOIN,
         "clip-path": `url(#${clipId})`,
         "data-testid": preset.testId ?? `${slug}-path`,
         ...ends(stretch),
@@ -637,6 +645,7 @@ export function chartArea({ geometry, scales, context }: ChartAreaProps): VNode 
           stroke: color,
           "stroke-width": strokeWidth,
           "stroke-dasharray": dashArray,
+          "stroke-linejoin": LINE_JOIN,
           "clip-path": `url(#${clipId})`,
           "data-testid": testId,
           "data-model": segment.model,
@@ -680,6 +689,7 @@ export function chartArea({ geometry, scales, context }: ChartAreaProps): VNode 
       "stroke-dasharray": dashArray,
       // Round caps would close the gaps of a fine dash.
       "stroke-linecap": dashArray ? undefined : preset.lineCap,
+      "stroke-linejoin": LINE_JOIN,
       "clip-path": `url(#${clipId})`,
       "data-testid": testId,
       "data-scale-top": scale.clamped ? scale.top : undefined,
@@ -695,6 +705,7 @@ export function chartArea({ geometry, scales, context }: ChartAreaProps): VNode 
           fill: "none",
           stroke: color,
           "stroke-width": strokeWidth,
+          "stroke-linejoin": LINE_JOIN,
           "clip-path": `url(#${clipId})`,
           "data-testid": preset.stopsTestId ?? `${testId}-stops`,
         }),

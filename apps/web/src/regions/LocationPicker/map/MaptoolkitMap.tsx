@@ -33,7 +33,7 @@ import {
   pointPlace,
   takeMaptoolkitStyle,
 } from "./maptoolkitStyle.ts";
-import { defaultMapZoom, type MapViewProps } from "./types.ts";
+import { defaultMapZoom, zoomElevation, type MapViewProps } from "./types.ts";
 
 export default function MaptoolkitMap({
   place,
@@ -57,7 +57,8 @@ export default function MaptoolkitMap({
   const start = useRef({ viewport, marker: startMarker ?? place });
   const moveTo = useRef<((target: Place) => void) | null>(null);
   useEffect(() => {
-    const { lat, lon, elevation } = shownPlace.current;
+    const { lat, lon } = shownPlace.current;
+    const elevation = zoomElevation(shownPlace.current);
     const { viewport: view, marker: markerPlace } = start.current;
     let alive = true;
     let selected: MapGeoJSONFeature | null = null;
@@ -159,7 +160,7 @@ export default function MaptoolkitMap({
         selected = null;
         hovered = null;
         mk.setLngLat([target.lon, target.lat]);
-        m.jumpTo({ center: [target.lon, target.lat], zoom: defaultMapZoom(10, target.elevation) });
+        m.jumpTo({ center: [target.lon, target.lat], zoom: defaultMapZoom(10, zoomElevation(target)) });
         highlight();
       };
     } catch {

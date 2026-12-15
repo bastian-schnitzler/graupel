@@ -23,6 +23,8 @@ export interface ChainShade {
   color: string;
   /** Text colour on `color`: dark in light mode, white in dark mode (REQ-456). */
   text: string;
+  /** Whether the shade is of the switched models' orange (REQ-934) instead of the chain's own colour. */
+  switched?: boolean;
 }
 
 /**
@@ -37,6 +39,13 @@ export const CHAIN_BASE_COLORS: Readonly<Record<ChainKind, string>> = {
   main: "#1f6fd1",
   cloud: "#556579",
 };
+
+/**
+ * Base colour of a switched model of the weather chain (REQ-934): a red-orange, mixed like the blue with the same
+ * shares, so a position keeps its tone (first, middle, last) and only the hue changes. Redder than the meteogram's own
+ * oranges (`#f59e0b`, `#d97706`), which the page never shows in a header (REQ-770).
+ */
+export const SWITCHED_BASE_COLOR = "#e8590c";
 
 /** A model boundary in the meteogram: thin solid line in the chain's colour, partly transparent. */
 export interface BoundaryStyle {
@@ -93,29 +102,48 @@ export function mixColors(color: string, background: string, share: number): str
 
 /**
  * The shades of a chain of `count` models, in chain order. `background` is the card colour the shades are mixed over;
- * by default the page's card colour of the mode (`CARD_BACKGROUNDS`).
+ * by default the page's card colour of the mode (`CARD_BACKGROUNDS`). `switched` marks the positions of the weather
+ * chain whose model differs from the auto chain's (REQ-934): those take the orange instead of the blue, with the tone
+ * of their position.
  */
 export function chainShades(
   count: number,
   kind: ChainKind,
   theme: PageTheme,
   background: string = CARD_BACKGROUNDS[theme],
+  switched: readonly boolean[] = [],
 ): ChainShade[] {
   const n = Math.max(0, Math.floor(count));
   const text = theme === "dark" ? TEXT_LIGHT : TEXT_DARK;
   return Array.from({ length: n }, (_, index) => {
     const share = chainShare(n > 1 ? index / (n - 1) : 0);
     const opacity = theme === "dark" ? 0.25 + 0.75 * share : share;
+    const orange = kind === "main" && switched[index] === true;
     return {
-      color: mixColors(CHAIN_BASE_COLORS[kind], background, opacity),
+      color: mixColors(orange ? SWITCHED_BASE_COLOR : CHAIN_BASE_COLORS[kind], background, opacity),
       text,
+      ...(orange ? { switched: true } : {}),
     };
   });
 }
 
-/** Meteogram header colour per model (catalogue id, else name): the model's shade in the weather chain. */
-export function modelHeaderColors(models: readonly WeatherModel[], theme: PageTheme): Record<string, string> {
-  const shades = chainShades(models.length, "main", theme);
+/** Which models of `models` are switched (REQ-934): by catalogue id in `switchedModels`. */
+function switchedFlags(models: readonly Pick<WeatherModel, "id">[], switchedModels: ReadonlySet<string>): boolean[] {
+  return models.map((model) => model.id !== undefined && switchedModels.has(model.id));
+}
+
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * Meteogram header colour per model (catalogue id, else name): the model's shade in the weather chain, orange for the
+ * switched models (`switchedModels`, catalogue ids, REQ-934).
+ */
+export function modelHeaderColors(
+  models: readonly WeatherModel[],
+  theme: PageTheme,
+  switchedModels: ReadonlySet<string> = NONE,
+): Record<string, string> {
+  const shades = chainShades(models.length, "main", theme, undefined, switchedFlags(models, switchedModels));
   const colors: Record<string, string> = {};
   models.forEach((model, index) => {
     const key = model.id || model.name;
@@ -133,14 +161,16 @@ export type DrawnChainModel = Pick<ChainModelResult, "model" | "id" | "replaces"
  * the drawn models are models of the selected chain in its order, each keeps the shade of its card (REQ-443), also
  * with a model of the chain left out; a replacement (REQ-767) counts as the model it replaces. Any other chain is
  * shaded over its own models in its order. Each colour is given by catalogue id and by name, as the meteogram looks it
- * up.
+ * up. A switched model of the selected chain (`switchedModels`, REQ-934) is orange, only while the drawn chain is the
+ * selected one: a chart of another chain (the auto chain before the switch loads) stays blue.
  */
 export function drawnModelHeaderColors(
   drawn: readonly DrawnChainModel[] | null | undefined,
   selected: readonly WeatherModel[],
   theme: PageTheme,
+  switchedModels: ReadonlySet<string> = NONE,
 ): Record<string, string> {
-  if (!drawn || drawn.length === 0) return modelHeaderColors(selected, theme);
+  if (!drawn || drawn.length === 0) return modelHeaderColors(selected, theme, switchedModels);
   const positions = drawn.map((entry) => {
     const { model, id } = entry.replaces ?? entry;
     return selected.findIndex((candidate) => (id !== undefined && candidate.id === id) || candidate.name === model);
@@ -148,7 +178,9 @@ export function drawnModelHeaderColors(
   const inSelected = positions.every(
     (position, index) => position >= 0 && (index === 0 || position > positions[index - 1]!),
   );
-  const shades = chainShades(inSelected ? selected.length : drawn.length, "main", theme);
+  const shades = inSelected
+    ? chainShades(selected.length, "main", theme, undefined, switchedFlags(selected, switchedModels))
+    : chainShades(drawn.length, "main", theme);
   const colors: Record<string, string> = {};
   drawn.forEach((entry, index) => {
     const color = shades[inSelected ? positions[index]! : index]!.color;
@@ -165,18 +197,29 @@ export function defaultModelHeaderColor(theme: PageTheme): string {
   return chainShades(1, "main", theme)[0]!.color;
 }
 
-/** Shades of a chain of `count` models in the page's colour mode. */
-export function useChainShades(count: number, kind: ChainKind): ChainShade[] {
+/**
+ * Shades of a chain of `count` models in the page's colour mode; `switched` marks the positions of switched models
+ * (REQ-934).
+ */
+export function useChainShades(count: number, kind: ChainKind, switched: readonly boolean[] = []): ChainShade[] {
   const theme = usePageTheme();
-  return useMemo(() => chainShades(count, kind, theme), [count, kind, theme]);
+  const key = switched.map((flag) => (flag ? "1" : "0")).join("");
+  return useMemo(
+    () => chainShades(count, kind, theme, undefined, [...key].map((flag) => flag === "1")),
+    [count, kind, theme, key],
+  );
 }
 
 /**
  * Meteogram header colours in the page's colour mode: of the chain the meteogram draws (`drawn`, the shown result's
- * `chain`), measured against the selected weather chain (`drawnModelHeaderColors`, REQ-770).
+ * `chain`), measured against the selected weather chain (`drawnModelHeaderColors`, REQ-770), switched models orange
+ * (REQ-934).
  */
 export function useModelHeaderColors(drawn?: readonly DrawnChainModel[] | null): Record<string, string> {
   const theme = usePageTheme();
-  const { models } = useChainSelection();
-  return useMemo(() => drawnModelHeaderColors(drawn, models, theme), [drawn, models, theme]);
+  const { models, switchedModels } = useChainSelection();
+  return useMemo(
+    () => drawnModelHeaderColors(drawn, models, theme, switchedModels),
+    [drawn, models, theme, switchedModels],
+  );
 }

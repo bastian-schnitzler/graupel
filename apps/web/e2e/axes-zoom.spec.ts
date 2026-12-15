@@ -9,10 +9,12 @@
  * same axes. While two fingers move the chart the axes stay as they were when the fingers came down; they adapt once
  * the fingers lift (DEC-061).
  *
- * The fake forecast is stormy (wind 40 km/h, gusts 70 km/h, 8 mm every third hour: axes to 10 mm and 75 km/h) before
+ * The fake forecast is stormy (wind 40 km/h, gusts 70 km/h, 8 mm every third hour: axes to 10 mm and 100 km/h) before
  * today, in the first four hours of today (UTC, the fake's time zone) and from 02:00 of the day after tomorrow on; calm
- * in between (wind 5 km/h, gusts 12 km/h, 0.4 mm every sixth hour: axes to 2 mm and 15 km/h), so tomorrow is calm with
- * an hour to spare at both ends. The picture is checked in
+ * in between (wind 5 km/h, gusts 12 km/h, 0.4 mm every sixth hour: axes to 2 mm and 20 km/h, 15 km/h in the desktop's
+ * full-screen view), so tomorrow is calm with
+ * an hour to spare at both ends. The wind maximum lies at the top edge of the area, the smallest step that keeps the
+ * gusts below the arrows (REQ-950). The picture is checked in
  * the SVG the export rasterises (recorded from `XMLSerializer`).
  */
 import { expect, test, type Locator, type Page, ownDevice } from "./fixtures.ts";
@@ -31,9 +33,14 @@ interface Axes {
 }
 
 /** Axes over the whole forecast, the storm included. */
-const STORMY: Axes = { precip: "10 mm", wind: "75 km/h" };
+const STORMY: Axes = { precip: "10 mm", wind: "100 km/h" };
 /** Axes of the calm part. */
-const CALM: Axes = { precip: "2 mm", wind: "15 km/h" };
+const CALM: Axes = { precip: "2 mm", wind: "20 km/h" };
+/**
+ * Axes of the calm part in the desktop's full-screen view and its picture: their wind area is higher, so the gusts of
+ * 12 km/h stay below the arrows already on the 15 km/h step (REQ-950).
+ */
+const CALM_FULLSCREEN: Axes = { precip: "2 mm", wind: "15 km/h" };
 
 /** Reads the axis tops from a chart's root element (page, full-screen view or a picture's SVG document). */
 function readAxes(root: ParentNode): { precip: string | null; wind: string | null } {
@@ -209,8 +216,8 @@ test.describe("desktop", () => {
     await card.getByRole("button", { name: "Show the meteogram full screen" }).click();
     let view = fullscreen(page);
     await expect(view.locator('svg[data-render-mode="fullscreen"]')).toBeVisible();
-    expect(await shown(view.getByTestId("meteogram-fullscreen"))).toEqual(CALM);
-    expect(await copyPicture(page, view)).toEqual(CALM);
+    expect(await shown(view.getByTestId("meteogram-fullscreen"))).toEqual(CALM_FULLSCREEN);
+    expect(await copyPicture(page, view)).toEqual(CALM_FULLSCREEN);
     await view.getByRole("button", { name: "Close" }).click();
     await expect(fullscreen(page)).toHaveCount(0);
 

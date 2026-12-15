@@ -92,24 +92,25 @@ describe("tabs and their settings (REQ-686)", () => {
   it("puts each setting in its tab; the tab Archive only in the installed app", () => {
     expect(SETTINGS_TAB_IDS).toEqual(["design", "start", "models", "meteogram", "archive"]);
     expect(SETTINGS_TABS.map((tab) => tab.id)).toEqual(SETTINGS_TAB_IDS);
-    // REQ-809: hiding the install button only on the website, after colour mode and map.
+    // REQ-920: the avalanche report button after colour mode and map, everywhere; REQ-809: hiding the install button
+    // only on the website, last.
     expect(layout(environment())).toEqual([
-      ["design", ["colorMode", "map", "installButton"]],
+      ["design", ["colorMode", "map", "avalancheButton", "installButton"]],
       ["start", ["startLocation", "daySlider"]],
-      ["models", ["modelChain", "modelHeaders"]],
+      ["models", ["modelChain", "modelHeaders", "modelSwitch"]],
       ["meteogram", ["meteogram"]],
     ]);
     expect(layout(environment({ appMode: "installed" }))).toEqual([
-      ["design", ["colorMode", "map"]],
+      ["design", ["colorMode", "map", "avalancheButton"]],
       ["start", ["startLocation", "daySlider"]],
-      ["models", ["modelChain", "modelHeaders"]],
+      ["models", ["modelChain", "modelHeaders", "modelSwitch"]],
       ["meteogram", ["meteogram"]],
       ["archive", ["history"]],
     ]);
-    // Without the model chain block the tab Models keeps the model headers.
+    // Without the model chain block the tab Models keeps the model headers and model switching (REQ-932).
     expect(layout(environment({ config: { ...DEFAULT_CONFIG, modelChain: false } }))[2]).toEqual([
       "models",
-      ["modelHeaders"],
+      ["modelHeaders", "modelSwitch"],
     ]);
   });
 
@@ -145,8 +146,8 @@ describe("tabs and their settings (REQ-686)", () => {
     };
 
     expect(controls("Design")).toEqual({
-      headings: ["Colour mode", "Map", "Hide the “Install” button"],
-      groups: ["Colour mode", "Map", "Hide the “Install” button"],
+      headings: ["Colour mode", "Map", "Show the “Avalanche report” button", "Hide the “Install” button"],
+      groups: ["Colour mode", "Map", "Show the “Avalanche report” button", "Hide the “Install” button"],
       checkboxes: [],
       selects: [],
     });
@@ -160,12 +161,14 @@ describe("tabs and their settings (REQ-686)", () => {
     // The hint stays with its setting.
     expect(within(panel()).getByText(/Applies the next time the page opens/)).toBeTruthy();
     expect(controls("Models")).toEqual({
-      headings: ["Model chain", "Model headers"],
+      headings: ["Model chain", "Model headers", "Model switching"],
       groups: [],
-      checkboxes: ["Show the weather chain", "Show the cloud chain", "Show model headers"],
+      checkboxes: ["Show the weather chain", "Show the cloud chain", "Show model headers", "Allow model switching"],
       selects: [],
     });
     expect(within(panel()).getByText(/Drag the boundaries between the models/)).toBeTruthy();
+    // REQ-932: the info text below the checkbox.
+    expect(within(panel()).getByText(/Lets you choose another model with the same forecast length/)).toBeTruthy();
     expect(controls("Meteogram")).toEqual({
       headings: ["Meteogram"],
       groups: ["Adjust axes when zooming", "Dew point", "Relative humidity"],

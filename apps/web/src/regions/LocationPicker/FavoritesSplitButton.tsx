@@ -12,14 +12,20 @@
  * "<name> rename?" with a field, OK and Cancel. The menu stays open behind it and shows the new name.
  * The highlight follows the focus, and the pointer moves the focus: over an entry to that entry, over a pencil to that
  * pencil, so no other entry stays highlighted (REQ-508). While a name is being typed the pointer moves nothing.
+ * An entry that opens with switched models (REQ-936) shows after its name the short names of only those models in
+ * orange on the desktop and a tablet; on a phone an orange dot names them to screen readers and in its title (DEC-204).
+ * An entry with the auto chain shows its name alone.
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Place } from "../../config/index.ts";
 import { useT } from "../../i18n/index.ts";
-import { isMapPointFavorite, ownName, samePlace, type Favorite } from "../../state/index.ts";
+import { isMapPointFavorite, ownName, placeKey, samePlace, switchesKey, type Favorite } from "../../state/index.ts";
+import { useDeviceClass } from "../../state/deviceClass.ts";
 import { usePhone } from "../../state/phoneLandscape.ts";
 import { Icon } from "./Icon.tsx";
 import { RenameFavoriteDialog } from "./RenameFavoriteDialog.tsx";
+
+const NO_MODELS = (): readonly string[] => [];
 
 export interface FavoritesSplitButtonProps {
   /** The selected place, marked by the main part and highlighted in the menu. */
@@ -34,6 +40,13 @@ export interface FavoritesSplitButtonProps {
   onRename: (favorite: Favorite, name: string) => void;
   /** Text of a favourite's entry; one without own name is shown by its coordinates (REQ-536). */
   labelOf: (favorite: Favorite) => string;
+  /**
+   * Short names of the switched models an entry opens with, in chain order (REQ-936); empty for the auto chain. Shown
+   * after the name in orange, on a phone as an orange dot (DEC-204). Default: none.
+   */
+  switchedModelsOf?: (favorite: Favorite) => readonly string[];
+  /** Whether an entry is the one shown now (`aria-current`); default: it has the place's coordinates. */
+  isCurrent?: (favorite: Favorite) => boolean;
 }
 
 export function FavoritesSplitButton({
@@ -44,8 +57,12 @@ export function FavoritesSplitButton({
   onSelect,
   onRename,
   labelOf,
+  switchedModelsOf = NO_MODELS,
+  isCurrent = (favorite) => samePlace(favorite, place),
 }: FavoritesSplitButtonProps) {
   const t = useT();
+  // DEC-204: the phone marks an entry with switched models by an orange dot, desktop and tablet name the models.
+  const dot = useDeviceClass() === "phone";
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const arrowRef = useRef<HTMLButtonElement>(null);
@@ -253,8 +270,10 @@ export function FavoritesSplitButton({
           favorites.map((favorite, index) => {
             const mapPoint = isMapPointFavorite(favorite);
             const label = labelOf(favorite);
+            const models = switchedModelsOf(favorite);
+            const modelsText = models.join(", ");
             return (
-              <li key={`${favorite.lat},${favorite.lon}`} role="none" className="split-button__row">
+              <li key={`${placeKey(favorite)}|${switchesKey(favorite.switches)}`} role="none" className="split-button__row">
                 {editing === index ? (
                   <input
                     ref={(node) => {
@@ -287,14 +306,39 @@ export function FavoritesSplitButton({
                     className="split-button__item"
                     role="menuitem"
                     tabIndex={-1}
-                    aria-current={samePlace(favorite, place) ? "true" : undefined}
+                    aria-current={isCurrent(favorite) ? "true" : undefined}
                     onMouseEnter={(event) => hover(index, event.currentTarget)}
                     onClick={() => {
                       close(true);
                       onSelect(favorite);
                     }}
                   >
-                    {label}
+                    {models.length === 0 ? (
+                      label
+                    ) : (
+                      <>
+                        <span className={`split-button__label split-button__label--${dot ? "dot" : "models"}`}>
+                          {label}
+                        </span>{" "}
+                        {dot ? (
+                          <span
+                            className="split-button__switched-dot"
+                            data-testid="favorite-switched-dot"
+                            role="img"
+                            aria-label={t("location.favorites.switched", { models: modelsText })}
+                            title={t("location.favorites.switched", { models: modelsText })}
+                          />
+                        ) : (
+                          <span
+                            className="split-button__switched"
+                            data-testid="favorite-switched-models"
+                            title={t("location.favorites.switched", { models: modelsText })}
+                          >
+                            {modelsText}
+                          </span>
+                        )}
+                      </>
+                    )}
                   </button>
                 )}
                 {mapPoint && editing !== index && (

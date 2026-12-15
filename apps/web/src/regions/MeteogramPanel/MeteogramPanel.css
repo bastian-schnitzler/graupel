@@ -87,7 +87,12 @@
   font-size: var(--font-size-sm);
 }
 
-/* "Updating forecast…" floats over the top of the chart, so the chart keeps its place (REQ-497). */
+/*
+ * The loading display over the chart, which keeps its place (REQ-497): in the full-screen view (and on a phone with the
+ * day slider switched off) below the model headers' row, whose headers and info buttons it so leaves free (REQ-938,
+ * ChartStatus.tsx sets `top`); without model headers at the top. On a PC and a tablet it stands in the place row
+ * otherwise (REQ-940, REQ-955, `--header` below). Always plain (`--plain`), no card.
+ */
 .meteogram__status--overlay {
   position: absolute;
   top: var(--space-2);
@@ -104,6 +109,93 @@
   pointer-events: none;
 }
 
+/*
+ * PC and tablet (REQ-940, REQ-955): in the place row's free room (LocationPicker.css), centred there, as plain text
+ * without frame, background or shadow, the turning refresh symbol before it. Where the room is too short for the text
+ * only the symbol shows (`--compact`, the text stays for screen readers). The full-screen view, which covers that row,
+ * shows it below the model headers' row, also without frame (`--plain`).
+ */
+.meteogram__status--header,
+.meteogram__status--plain {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.meteogram__status--header {
+  margin: 0;
+  padding-inline-start: var(--space-2);
+  line-height: 1.25rem;
+}
+
+/*
+ * Over the chart the text keeps the card's background below it, so it stays legible over the day labels and lines,
+ * but without the card's frame and shadow.
+ */
+.meteogram__status--plain {
+  border: 0;
+  box-shadow: none;
+}
+
+.meteogram__status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The symbol of "Loading forecast…" (REQ-737, DaySlider.css), turning on the spot as there (REQ-860). */
+.meteogram__status-icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-accent);
+}
+
+.meteogram__status-icon .icon__turn {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  animation: meteogram-status-turn 0.9s linear infinite;
+}
+
+@keyframes meteogram-status-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*
+ * Tablet (REQ-955): while the page is pulled down, before the release, only the symbol in the middle of the place row,
+ * shown and turned as far as the pull has come (usePullToRefresh.ts sets `data-meteogram-pull` and
+ * `--meteogram-pull-progress` on the root). Released, the display of the reload takes its place there.
+ */
+.meteogram__status--pull {
+  display: flex;
+  align-items: center;
+  padding-inline-start: var(--space-2);
+  visibility: hidden;
+}
+
+html[data-meteogram-pull] .meteogram__status--pull {
+  visibility: visible;
+  opacity: var(--meteogram-pull-progress, 0);
+}
+
+.meteogram__status--pull .meteogram__status-icon .icon__turn {
+  transform: rotate(calc(var(--meteogram-pull-progress, 0) * 360deg));
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meteogram__status-icon .icon__turn,
+  .meteogram__status--pull .meteogram__status-icon .icon__turn {
+    transform: none;
+    animation: none;
+  }
+}
+
+/* "Try again", round like every button (REQ-953). */
 .meteogram__retry {
   min-height: 2.5rem;
   padding: var(--space-1) var(--space-3);
@@ -111,7 +203,7 @@
   color: var(--color-accent-contrast);
   background: var(--color-accent);
   border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -189,6 +281,23 @@
   }
 }
 
+/*
+ * "Reset models" on the desktop (REQ-959): left of the chart, top-aligned with the column on the right. Where the chart
+ * takes the card's whole width it stands at the top left in the room left of the plot, as wide as the right one
+ * (REQ-613), level with the copy button.
+ */
+.meteogram-card__reset {
+  flex: 0 0 auto;
+}
+
+.meteogram-card--tools-over .meteogram-card__reset {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-4);
+  z-index: 1;
+}
+
+.meteogram-card__reset,
 .meteogram-card__fullscreen,
 .meteogram-card__refresh,
 .meteogram-actions--card .meteogram-actions__button {
@@ -620,7 +729,8 @@ html.meteogram-fullscreen-open body {
 /*
  * Pull to refresh on a phone in portrait (REQ-638, usePullToRefresh.ts): only the meteogram follows the finger down,
  * the place row and the day slider above stay. There is no arrow over the chart: the day slider's box shows the refresh
- * symbol while pulling and "Loading forecast…" while the forecast loads anew (REQ-737, DaySlider.css). After the release
+ * symbol while pulling and "Loading forecast…" while the forecast loads anew (REQ-737, DaySlider.css); on a tablet the
+ * middle of the place row does (REQ-955, `.meteogram__status--pull` above). After the release
  * the chart moves straight back to its place. Meanwhile its bottom is clipped at the card's bottom edge, so it does not
  * slide over the footer.
  */
@@ -667,12 +777,19 @@ html[data-meteogram-touch] body {
   position: relative;
 }
 
+/*
+ * Long words break only at their syllables, with a hyphen (REQ-866): the texts carry soft hyphens there, the browser
+ * may add its own in the page's language (`lang` of the legend); never at any letter where a word is too long.
+ */
 .meteogram-legend {
   position: relative;
   box-sizing: border-box;
   color: var(--color-text);
   font-size: 12px;
   line-height: 16px;
+  overflow-wrap: normal;
+  -webkit-hyphens: auto;
+  hyphens: auto;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -733,8 +850,6 @@ html[data-meteogram-touch] body {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  overflow-wrap: break-word;
-  hyphens: manual;
 }
 
 .meteogram-legend__item > span {

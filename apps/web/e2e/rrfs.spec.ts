@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * RRFS in place of HRRR (REQ-768): Open-Meteo ends HRRR on 2026-11-30, so the chains of the USA start with RRFS, its
- * successor. A place in the USA (Chicago, the start place of config.json) shows "RRFS" in the meteogram's model header,
- * never HRRR, and the chart is complete.
+ * HRRR before RRFS (REQ-768, REQ-937): the chains of the USA start with HRRR (hourly runs, 18 or 48 h) and continue
+ * with RRFS (84 h). A place in the USA (Chicago, the start place of config.json) shows HRRR, then "RRFS" in the
+ * meteogram's model header, and the chart is complete.
  */
 import { expect, test, type Page } from "./fixtures.ts";
 import { fakeForecast } from "./openMeteo.ts";
@@ -51,17 +51,19 @@ function segments(page: Page) {
   );
 }
 
-test("a place in the USA shows RRFS in the model header, the chart is complete (REQ-768)", async ({ page }) => {
+test("a place in the USA shows HRRR, then RRFS in the model header, the chart is complete (REQ-937)", async ({
+  page,
+}) => {
   await page.goto(APP);
   await expect(page.locator('[data-region="location"]').getByRole("combobox")).toHaveValue("Chicago");
   await expect(chart(page)).toBeVisible();
   await expect(page.getByTestId("forecast-loading")).toHaveCount(0);
-  await expect.poll(async () => (await segments(page))[0]?.label).toBe("RRFS");
+  await expect.poll(async () => (await segments(page))[0]?.label).toBe("HRRR Conus");
 
   const header = await segments(page);
-  expect(header.map((segment) => segment.label).join(" ")).not.toContain("HRRR");
+  expect(header[1]?.label).toBe("RRFS");
+  expect(models).toContain("ncep_hrrr_conus");
   expect(models).toContain("ncep_rrfs_conus");
-  expect(models).not.toContain("ncep_hrrr_conus");
 
   // The chart is complete: the headers follow each other without a gap, and the temperature curve is one line.
   expect(header.length).toBeGreaterThan(1);

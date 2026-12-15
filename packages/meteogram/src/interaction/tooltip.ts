@@ -137,11 +137,31 @@ function el(
 const unitOf = (quantity: string, registry: QuantityRegistry) =>
   registry.get(quantity)?.unit ?? BUILTIN_QUANTITY_REGISTRY.get(quantity)?.unit ?? "";
 
-const formatValue = (value: number | null | undefined) =>
-  value === null || value === undefined ? "-" : String(value);
+/**
+ * A value rounded to at most one decimal (REQ-676, REQ-970): whole values without ".0", "-0" as "0".
+ * Every number in the popup goes through this, except the whole-number rows (humidity, probability).
+ */
+export const formatTooltipNumber = (value: number): string => {
+  const rounded = Math.round(value * 10) / 10;
+  return String(rounded === 0 ? 0 : rounded);
+};
 
-/** A value rounded to one decimal, as the temperature shows (REQ-676). */
-const round1 = (value: number) => Math.round(value * 10) / 10;
+/** A whole number, for relative humidity and precipitation probability (REQ-970). */
+const formatWhole = (value: number): string => {
+  const rounded = Math.round(value);
+  return String(rounded === 0 ? 0 : rounded);
+};
+
+const formatValue = (value: number | null | undefined) =>
+  value === null || value === undefined ? "-" : formatTooltipNumber(value);
+
+/**
+ * Snow depth for the popup (REQ-970): in cm when the registry gives metres, so 0.03 m reads "3 cm" and not "0 m";
+ * other units stay. Rounded to at most one decimal like every value.
+ */
+export function formatSnowDepth(value: number, unit: string): string {
+  return unit === "m" ? `${formatTooltipNumber(value * 100)} cm` : `${formatTooltipNumber(value)} ${unit}`.trimEnd();
+}
 
 /**
  * Fills `container` with the tooltip content for `info`. Returns false (and
@@ -250,27 +270,27 @@ export function renderTooltipContent(
         return has(quantity) ? shown(row(texts.temperature, `${formatValue(value(quantity))} ${unit(quantity)}`, "temp")) : hidden;
       case "apparent_temperature":
         return has(quantity) && value(quantity) != null
-          ? shown(row(texts.apparentTemperature, `${value(quantity)} ${unit(quantity)}`, "temp", undefined, undefined, "apparent-temp"))
+          ? shown(row(texts.apparentTemperature, `${formatValue(value(quantity))} ${unit(quantity)}`, "temp", undefined, undefined, "apparent-temp"))
           : hidden;
       // Dew point, its spread and the relative humidity (REQ-676): the scene leaves their rows out while they are not
       // drawn; an hour without a value (a gap in the line) has no row.
       case "dew_point":
         return has(quantity) && value(quantity) != null
-          ? shown(row(texts.dewPoint, `${value(quantity)} ${unit(quantity)}`, "dew-point", `tooltip-row-${quantity}`))
+          ? shown(row(texts.dewPoint, `${formatValue(value(quantity))} ${unit(quantity)}`, "dew-point", `tooltip-row-${quantity}`))
           : hidden;
       case "dew_point_spread": {
         const temperature = value("temperature");
         const dewPoint = value("dew_point");
         return has("temperature") && has("dew_point") && temperature != null && dewPoint != null
           ? shown(
-              row(texts.dewPointSpread, `${round1(temperature - dewPoint)} ${unit("temperature")}`, "spread", `tooltip-row-${quantity}`),
+              row(texts.dewPointSpread, `${formatTooltipNumber(temperature - dewPoint)} ${unit("temperature")}`, "spread", `tooltip-row-${quantity}`),
             )
           : hidden;
       }
       case "relative_humidity":
         return has(quantity) && value(quantity) != null
           ? shown(
-              row(texts.relativeHumidity, `${Math.round(value(quantity)!)} ${unit(quantity)}`, "humidity", `tooltip-row-${quantity}`),
+              row(texts.relativeHumidity, `${formatWhole(value(quantity)!)} ${unit(quantity)}`, "humidity", `tooltip-row-${quantity}`),
             )
           : hidden;
       case "wind_speed":
@@ -281,7 +301,13 @@ export function renderTooltipContent(
         return has(quantity) ? shown(row(texts.windDirection, getCardinalDirection(value(quantity) ?? null), "dir")) : hidden;
       case "precipitation_probability":
         return has(quantity)
-          ? shown(row(texts.precipitationProbability, `${formatValue(value(quantity))} ${unit(quantity)}`, "prob"))
+          ? shown(
+              row(
+                texts.precipitationProbability,
+                `${value(quantity) == null ? "-" : formatWhole(value(quantity)!)} ${unit(quantity)}`,
+                "prob",
+              ),
+            )
           : hidden;
       case "precipitation":
         return has(quantity)
@@ -292,7 +318,7 @@ export function renderTooltipContent(
           ? shown(
               row(
                 texts.accumulated,
-                `${parseFloat(info.accumulatedPrecip.toFixed(2))} ${unit("precipitation")}`,
+                `${formatTooltipNumber(info.accumulatedPrecip)} ${unit("precipitation")}`,
                 "precip",
                 "accumulated-precip-row",
                 "accumulated-precip-val",
@@ -301,12 +327,12 @@ export function renderTooltipContent(
           : hidden;
       case "snowfall":
         return has(quantity) && (value(quantity) ?? 0) > 0
-          ? shown(row(texts.snowfall, `${value(quantity)} ${unit(quantity)}`, null, "snowfall-row"))
+          ? shown(row(texts.snowfall, `${formatValue(value(quantity))} ${unit(quantity)}`, null, "snowfall-row"))
           : hidden;
       case "snow_depth":
         return has(quantity) && value(quantity) != null
           ? {
-              row: row(texts.snowDepth, `${value(quantity)} ${unit(quantity)}`, null, "snow-depth-row"),
+              row: row(texts.snowDepth, formatSnowDepth(value(quantity)!, unit(quantity)), null, "snow-depth-row"),
               opens: (value(quantity) ?? 0) > 0,
             }
           : hidden;
@@ -315,7 +341,7 @@ export function renderTooltipContent(
           ? {
               row: row(
                 texts.accumulatedSnowfall,
-                `${parseFloat(info.accumulatedSnowfall.toFixed(2))} ${unit("snowfall")}`,
+                `${formatTooltipNumber(info.accumulatedSnowfall)} ${unit("snowfall")}`,
                 null,
                 "accumulated-snowfall-row",
                 "accumulated-snowfall-val",
@@ -328,7 +354,7 @@ export function renderTooltipContent(
         if (!has(quantity)) return hidden;
         const raw = value(quantity);
         // CIN is an energy that holds convection back: shown negative.
-        const text = raw != null ? (quantity === "cape" ? raw : -Math.abs(raw)) : "—";
+        const text = raw != null ? formatTooltipNumber(quantity === "cape" ? raw : -Math.abs(raw)) : "—";
         const isCape = quantity === "cape";
         return shown(
           row(isCape ? texts.cape : texts.cin, `${text} ${unit(quantity)}`, isCape ? "cape" : "cin", undefined, `tooltip-val-${quantity}`),
@@ -336,7 +362,7 @@ export function renderTooltipContent(
       }
       case "lightning_potential":
         return info.lpiValue != null
-          ? shown(row(texts.lpi, `${info.lpiValue} ${unit(quantity)}`, null, "tooltip-lpi"))
+          ? shown(row(texts.lpi, `${formatTooltipNumber(info.lpiValue)} ${unit(quantity)}`, null, "tooltip-lpi"))
           : hidden;
       default: {
         // Any other quantity: label and unit from the registry.

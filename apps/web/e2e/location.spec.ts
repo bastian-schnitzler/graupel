@@ -63,7 +63,8 @@ test("search a place and select it with the keyboard", async ({ page }) => {
   await expect(input).toHaveValue("Innsbruck");
   await expect(options).toHaveCount(0);
   await expect(region.getByTestId("location-coordinates")).toHaveText("47.2627° N · 11.3945° E");
-  await expect(region.getByTestId("location-elevation")).toHaveText("574 m");
+  // The elevation API's value, not the 574 m of the place search (REQ-952).
+  await expect(region.getByTestId("location-elevation")).toHaveText("200 m");
 
   // Mark as favourite and select it again from the menu of the split button.
   await region.getByRole("button", { name: "Add Innsbruck to favourites" }).click();

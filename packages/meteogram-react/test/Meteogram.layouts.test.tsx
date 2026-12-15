@@ -333,7 +333,8 @@ describe("Meteogram layouts", () => {
     const { container } = renderChart({ data });
     const texts = [...chartSvg(container).querySelectorAll("text")].map((t) => t.textContent);
     expect(texts).toEqual(
-      expect.arrayContaining(["0 mm", "2 mm", "30 km/h", "0 km/h", "CAPE", "CIN", "221 J/kg", "−22 J/kg", "0 J/kg"]),
+      // REQ-949: the wind axis reaches the area's top edge, one step above the curves' height below the arrows.
+      expect.arrayContaining(["0 mm", "2 mm", "40 km/h", "0 km/h", "CAPE", "CIN", "221 J/kg", "−22 J/kg", "0 J/kg"]),
     );
     expect(screen.getByTestId("convective-zero-line")).toBeTruthy();
     const [snow, rain] = [...container.querySelectorAll('[data-testid="precip-bar"]')];
@@ -429,8 +430,8 @@ describe("Meteogram layouts", () => {
     expect(bars[0]!.getAttribute("stroke")).toBe("#475569");
     expect(svg.querySelector('[data-testid="snow-depth-path"]')).toBeTruthy();
     hover(container);
-    // Snow depth shows in the popup even in an hour without snowfall.
-    expect(screen.getByTestId("snow-depth-row").textContent).toContain("0.3 m");
+    // Snow depth shows in the popup even in an hour without snowfall, in cm (REQ-970).
+    expect(screen.getByTestId("snow-depth-row").textContent).toContain("30 cm");
   });
 });
 

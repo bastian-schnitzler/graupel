@@ -14,7 +14,7 @@ import type { Place } from "../../../config/index.ts";
 import { MAP_PHONE_QUERY } from "../../../state/phoneLandscape.ts";
 import { watchMapLoad } from "./loadWatch.ts";
 import { pointPlace } from "./maptoolkitStyle.ts";
-import { defaultMapZoom, type MapViewProps, type MapViewport } from "./types.ts";
+import { defaultMapZoom, zoomElevation, type MapViewProps, type MapViewport } from "./types.ts";
 
 export const OPENTOPOMAP_URL = "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png";
 const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
@@ -87,12 +87,12 @@ export default function LeafletMap({
       onLoad: () => callbacks.current.onLoad?.(),
     });
     try {
-      const { lat, lon, elevation } = shownPlace.current;
+      const { lat, lon } = shownPlace.current;
       const { viewport: view, marker: markerPlace } = start.current;
       // Double click picks a place instead of zooming; zoom buttons top right as in the desktop app (REQ-475).
       const m = L.map(container.current!, {
         center: view ? [view.lat, view.lon] : [lat, lon],
-        zoom: view ? leafletZoom(view.zoom) : placeZoom(elevation),
+        zoom: view ? leafletZoom(view.zoom) : placeZoom(zoomElevation(shownPlace.current)),
         doubleClickZoom: false,
         zoomControl: false,
       });
@@ -151,7 +151,7 @@ export default function LeafletMap({
       });
       moveTo.current = (target) => {
         marker.setLatLng([target.lat, target.lon]);
-        m.setView([target.lat, target.lon], placeZoom(target.elevation), { animate: false });
+        m.setView([target.lat, target.lon], placeZoom(zoomElevation(target)), { animate: false });
       };
     } catch {
       watch.failed();

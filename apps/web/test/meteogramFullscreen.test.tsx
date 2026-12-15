@@ -588,9 +588,11 @@ describe("width of the side bar on a phone (REQ-584, REQ-588)", () => {
         ["Niederschl.:", "88.8 mm"],
         ["Summe:", "888.8 mm"],
         ["Schneefall:", "88.8 cm"],
-        ["Schneehöhe:", "8.88 m"],
+        ["Schneehöhe:", "888.8 cm"],
       ]),
     );
+    // REQ-971: as the popup writes them (REQ-970), no value has more than one decimal and the snow depth is in cm.
+    for (const [, value] of rows) expect(value).not.toMatch(/\.\d{2}/u);
     // Every label of the bar but the convection's, which the website does not show.
     expect(rows).toHaveLength(11);
   });

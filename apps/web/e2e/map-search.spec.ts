@@ -193,11 +193,11 @@ for (const provider of ["opentopomap", "maptoolkit"] as const) {
     expect(Math.abs(factsBox.x - fieldBox.x)).toBeLessThan(1);
     expect(factsBox.width).toBeLessThan(DESKTOP.width / 2);
 
-    // A hit: its own elevation, again without coordinates.
+    // A hit: the elevation API's elevation, not the 574 m of the place search (REQ-952), again without coordinates.
     await field.fill("Inns");
     await dialog.getByRole("option", { name: /Innsbruck/ }).click();
     await expect(field).toHaveValue("Innsbruck");
-    await expect(elevation).toHaveText("574 m");
+    await expect(elevation).toHaveText("1,234 m");
     await expect(mapCoordinates).toHaveCount(0);
 
     // A point clicked on the map: the elevation from the elevation API, the line below has only the elevation.

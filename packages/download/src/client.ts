@@ -339,9 +339,15 @@ function errorFromResponse(url: string, status: number, statusText: string, body
 
 /** Metadata paths of models whose data path differs from the API model id. */
 export const MODEL_META_PATH_ALIASES: Readonly<Record<string, string>> = {
-  icon_global: "dwd_icon",
-  icon_eu: "dwd_icon_eu",
-  icon_d2: "dwd_icon_d2",
+  // Since 2026-11-30 Open-Meteo serves ICON Global, ICON-EU and ICON-D2 from the native grid; dwd_icon, dwd_icon_eu
+  // and dwd_icon_d2 stay at the last regular-grid run (REQ-769, REQ-926).
+  icon_global: "dwd_icon_global_native",
+  icon_eu: "dwd_icon_eu_native",
+  icon_d2: "dwd_icon_d2_native",
+  // ECCC ended the polar-stereographic RDPS grid and the old GDPS path in May 2026; cmc_gem_rdps and cmc_gem_gdps stay
+  // at the runs of 2026-05-26, the running runs are under the new grids (REQ-929).
+  cmc_gem_rdps: "cmc_gem_rdps_10km",
+  cmc_gem_gdps: "cmc_gem_gdps_15km",
   ncep_gfs_global: "ncep_gfs013",
   gfs_global: "ncep_gfs013",
   meteofrance_arpege_world: "meteofrance_arpege_world025",

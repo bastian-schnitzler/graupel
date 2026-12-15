@@ -614,7 +614,7 @@ describe("createMeteogram: axes following the visible range (REQ-655, DEC-061)",
 
   it("adapts the axes after each wheel and key zoom step", () => {
     const { meteogram, svg } = setup();
-    expect(axes(meteogram)).toEqual({ precipitation: 5, wind: 40, mid: "20 km/h" });
+    expect(axes(meteogram)).toEqual({ precipitation: 5, wind: 50, mid: "25 km/h" });
     // Zoom into the calm part around 30 h, step by step: each step works the axes out anew.
     pointer(svg(), "pointermove", { clientX: clientXAt(meteogram, POWER_START + 30 * HOUR_MS) });
     const steps: ReturnType<typeof axes>[] = [];
@@ -627,11 +627,11 @@ describe("createMeteogram: axes following the visible range (REQ-655, DEC-061)",
     const visible = meteogram.getVisibleRange()!;
     expect(visible.start).toBeGreaterThanOrEqual(POWER_START + 24 * HOUR_MS);
     expect(visible.end).toBeLessThanOrEqual(POWER_START + 36 * HOUR_MS);
-    expect(steps[0]).toEqual({ precipitation: 5, wind: 40, mid: "20 km/h" });
-    expect(steps.at(-1)).toEqual({ precipitation: 2, wind: 30, mid: "15 km/h" });
+    expect(steps[0]).toEqual({ precipitation: 5, wind: 50, mid: "25 km/h" });
+    expect(steps.at(-1)).toEqual({ precipitation: 2, wind: 40, mid: "20 km/h" });
     // The precipitation axis shrinks before the wind axis, never growing on the way in.
     const firstWith = (match: (entry: ReturnType<typeof axes>) => boolean) => steps.findIndex(match);
-    expect(firstWith((entry) => entry.precipitation === 2)).toBeLessThan(firstWith((entry) => entry.wind === 30));
+    expect(firstWith((entry) => entry.precipitation === 2)).toBeLessThan(firstWith((entry) => entry.wind === 40));
     steps.slice(1).forEach((entry, index) => {
       expect(entry.precipitation).toBeLessThanOrEqual(steps[index]!.precipitation);
       expect(entry.wind).toBeLessThanOrEqual(steps[index]!.wind);
@@ -639,7 +639,7 @@ describe("createMeteogram: axes following the visible range (REQ-655, DEC-061)",
     // Zooming out with the keys brings the axes over all data back.
     key(meteogram.element, "0");
     expect(meteogram.getScene().axisRange).toBeNull();
-    expect(axes(meteogram)).toEqual({ precipitation: 5, wind: 40, mid: "20 km/h" });
+    expect(axes(meteogram)).toEqual({ precipitation: 5, wind: 50, mid: "25 km/h" });
     key(meteogram.element, "+");
     expect(meteogram.getScene().axisRange).toEqual(meteogram.getVisibleRange());
   });
@@ -647,13 +647,13 @@ describe("createMeteogram: axes following the visible range (REQ-655, DEC-061)",
   it("holds the axes while a host pans the range with axisRangeFrom and adapts them on release", () => {
     const { meteogram } = setup();
     meteogram.setVisibleRange(range(24, 36));
-    expect(axes(meteogram)).toEqual({ precipitation: 2, wind: 30, mid: "15 km/h" });
+    expect(axes(meteogram)).toEqual({ precipitation: 2, wind: 40, mid: "20 km/h" });
     // Gesture start: the host holds the axes at the range shown, then moves the range into the first shower.
     meteogram.update(powerInput, { ...powerOptions, axisRangeFrom: meteogram.getVisibleRange() });
     for (const from of [20, 16, 12, 8]) {
       meteogram.setVisibleRange(range(from, from + 12));
       expect(meteogram.getVisibleRange()).toEqual(range(from, from + 12));
-      expect(axes(meteogram)).toEqual({ precipitation: 2, wind: 30, mid: "15 km/h" });
+      expect(axes(meteogram)).toEqual({ precipitation: 2, wind: 40, mid: "20 km/h" });
     }
     // Release: without axisRangeFrom the axes follow the visible range again.
     meteogram.update(powerInput, powerOptions);
@@ -667,6 +667,6 @@ describe("createMeteogram: axes following the visible range (REQ-655, DEC-061)",
     pointer(svg(), "pointermove", { clientX: clientXAt(meteogram, POWER_START + 30 * HOUR_MS) });
     for (let step = 0; step < 6; step++) wheel(svg(), -100);
     expect(meteogram.getScene().axisRange).toBeNull();
-    expect(axes(meteogram)).toEqual({ precipitation: 5, wind: 40, mid: "20 km/h" });
+    expect(axes(meteogram)).toEqual({ precipitation: 5, wind: 50, mid: "25 km/h" });
   });
 });

@@ -1,5 +1,121 @@
 # Änderungen an den Modelldaten
 
+## Zusammenführung von web/S6 und main, 12.12.2026 (TASK-513)
+
+Die nativen ICON-Gitter und die neuen GEM-Gitter (TASK-356, TASK-476, TASK-477) und NAM entfernt, HRRR vor RRFS
+(TASK-480, TASK-485) kamen auf getrennten Branches. Die Quellen unter `generator/sources/` hat git zusammengeführt;
+die Ausgabe ist daraus neu erzeugt: `graupel-gen catalog --offline` und `graupel-gen domains --offline` auf dem Stand
+von web/S6, dann `graupel-gen regions` (Natural Earth, keine Anfrage an Open-Meteo).
+
+| Datei | Ergebnis |
+|---|---|
+| `model_catalogue.json` | 46 Modelle wie in main (ohne `ncep_nam_conus`, `ncep_hrrr_conus` aktiv), `meta_path` der ICON- und GEM-Modelle wie in web/S6 |
+| `model_domains.json` | wie in web/S6 ohne das Gebiet von `ncep_nam_conus`; `cmc_gem_rdps` mit dem Rechteck des rotierten Gitters |
+| `chain_zones.json`, `chain_zones.geojson` | 38 Zonen, dieselben Ketten wie in main (USA HRRR > RRFS > NBM > IFS); Flächen verschieben sich mit dem neuen RDPS-Gebiet leicht wie in TASK-477 beschrieben |
+| `resolver_cases.json` | 31 Prüfpunkte: Hamburg und Warschau aus web/S6, Toronto und HRRR > RRFS in New York, Chicago, Denver, Miami aus main |
+| `regions.geojson`, `quantities.json` | unverändert |
+
+## HRRR vor RRFS, 02.12.2026 (TASK-485, REQ-937)
+
+HRRR (`ncep_hrrr_conus`, 3 km, stündlich neu, 18 h bzw. 48 h um 00/06/12/18 UTC) steht in `regions.yaml` jetzt direkt
+vor RRFS, in Haupt- und Wolkenkette von `usa` (HRRR > RRFS > HRDPS > RDPS > NBM > IFS) und `canada` (HRDPS > HRRR >
+RRFS > RDPS > IFS). Neuer Prüfpunkt Toronto. Erzeugt mit `graupel-gen regions` und (für Toronto) `graupel-gen regions
+--offline`.
+
+| Datei | Ergebnis |
+|---|---|
+| `regions.geojson` | Ketten von `usa` und `canada` mit HRRR vor RRFS; Geometrie unverändert |
+| `chain_zones.json`, `chain_zones.geojson` | weiter 38 Zonen. Die USA-Zone (8 065 601 km², gleiche Fläche) heißt jetzt HRRR > RRFS > NBM > IFS (Wolken HRRR > RRFS > IFS 0,25°). In Kanada bleibt HRDPS > RRFS > IFS, denn HRRR verlängert HRDPS' 48 h nicht; in Alaska HRDPS/RDPS. Im Domain-Fallback außerhalb der Regionen (Mexiko, Karibik) bleibt RRFS > IFS: RRFS hat bei gleicher Auflösung den längeren Horizont, HRRR verlängert ihn nicht |
+| `resolver_cases.json` | New York, Chicago, Denver, Miami mit HRRR > RRFS > NBM > IFS; neuer Prüfpunkt Toronto (HRDPS > RRFS > IFS). `meta.sources` nach dem Lauf mit `--offline` von Hand ergänzt |
+| `model_catalogue.json`, `model_domains.json`, `quantities.json` | unverändert |
+
+## NAM entfernt, HRRR wieder aktiv, 01.12.2026 (TASK-480, REQ-931)
+
+Open-Meteo führt NAM (`ncep_nam_conus`) nicht mehr; HRRR (`ncep_hrrr_conus`) läuft dort entgegen der Ankündigung
+weiter. In `generator/sources/models.yaml` steht NAM jetzt in `excluded_models` und hat keinen Eintrag mehr unter
+`models`, HRRR ist `active: true`. Erzeugt mit `graupel-gen catalog --offline` und `graupel-gen domains --offline`.
+HRRR ist damit wieder Kandidat im Domain-Fallback, verlängert dort aber RRFS' 84 h nicht und fällt aus den Ketten; in
+die Ketten von `usa` und `canada` kommt HRRR erst mit TASK-485.
+
+| Datei | Ergebnis |
+|---|---|
+| `model_catalogue.json` | 46 statt 47 Modelle: `ncep_nam_conus` entfernt, `ncep_hrrr_conus` mit `active: true`. `meta.sources` unverändert |
+| `model_domains.json` | Gebiet von `ncep_nam_conus` entfernt; übrige Gebiete unverändert |
+| `regions.geojson`, `chain_zones.json`, `chain_zones.geojson`, `resolver_cases.json` | unverändert (NAM stand in keiner Kette) |
+| `quantities.json` | unverändert |
+
+## GEM Regional und GEM Global auf den neuen Gittern, 01.12.2026 (TASK-477, REQ-929)
+
+ECCC hat im Mai 2026 das polarstereografische RDPS-Gitter und den alten GDPS-Pfad eingestellt. Die Modell-IDs
+`cmc_gem_rdps` und `cmc_gem_gdps` bleiben in der Forecast-API, aber `meta.json` unter diesen Pfaden steht auf den
+Läufen vom 26.05.2026 (RDPS 06 UTC, GDPS 00 UTC; am 01.12. 23 UTC geprüft). Die laufenden Läufe stehen unter
+`cmc_gem_rdps_10km` (01.12. 18 UTC, verfügbar 21:24 UTC, `data_end_time` 05.12. 07 UTC, alle 6 h, stündlich) und
+`cmc_gem_gdps_15km` (01.12. 12 UTC, verfügbar 17:52 UTC, `data_end_time` 11.12. 13 UTC, alle 12 h, stündlich). Die
+Forecast-API liefert unter `cmc_gem_rdps` in Iqaluit Werte bis 05.12. 06 UTC (84 h nach 18 UTC), unter `cmc_gem_gdps`
+bis 11.12. 12 UTC (240 h nach 12 UTC), also aus den neuen Gittern. In `generator/sources/models.yaml` zeigt `meta_path`
+auf die neuen Pfade; erzeugt mit `graupel-gen catalog --offline`.
+
+Gitter: `cmc_gem_rdps_10km` ist ein rotiertes Lat-Lon-Gitter (1140 × 1045 Punkte zu 0,0903°, Open-Meteo `GemDomain`).
+Seine BBOX `[-3.771976,-124.61325,50.039913,32.107147]` steht nicht in rotierten Koordinaten, sondern nennt Breite und
+Länge des ersten und letzten Gitterpunkts (wie beim alten polarstereografischen Gitter). Der Pol im `crs_wkt`
+(`o_lat_p` −31,758, `lon_0` 87,597) ist gegenüber der GRIB-Definition (Südpol −31,758° / 267,597°) so angegeben, dass die
+rotierten Koordinaten gespiegelt herauskommen (x, y → −x, −y); das Rechteck zwischen den beiden Ecken deckt dieselben
+Punkte. `graupel-gen domains` liest das Gitter daher richtig, ein `grid_meta_path` ist nicht nötig. GDPS 0,15° bleibt
+global (`BBOX[-90,-180,90,179.85]`).
+
+Gebiet von RDPS: Die Forecast-API folgt unter `cmc_gem_rdps` dem rotierten Gitter, nicht mehr dem auf dem
+polarstereografischen Gitter gemessenen Gebiet. Am 01.12.2026 (23:15–23:45 UTC, jede Anfrage einzeln) lieferten das
+Weiße Meer (67,22° N, 42,20° O), die Taimyr-Halbinsel (75,87° N, 94,57° O) und der Atlantik vor Portugal (38,34° N,
+10,82° W) „No data“, obwohl sie im gemessenen Gebiet lagen; Belarus (52,85° N, 31,41° O) lieferte Werte, obwohl es
+außerhalb lag. Die 24 Randproben von `graupel-gen domains` (0,3° rotiert innerhalb und außerhalb der Seiten) stimmten
+alle mit dem Rechteck von `cmc_gem_rdps_10km`. Das Gebiet ist daher dieses Rechteck (`source` `grid`), geschrieben mit
+`build_domains` und den aufgezeichneten Antworten (wie `graupel-gen domains --only cmc_gem_rdps`, ohne die Anfragen zu
+wiederholen). Altes und neues Gebiet unterscheiden sich um weniger als 1 % der Fläche und nur abseits der Regionen mit
+RDPS in der Kette (Sibirien, Pazifik bei Hawaii, Ostatlantik, Belarus und Westrussland); Iqaluit, Whitehorse,
+Fairbanks, Oslo und Helsinki liegen weiter darin. `close_polar_polygon` lässt einen Ring um den Pol jetzt westlich von
+Greenwich beginnen (das Rechteck beginnt bei 32° O), damit seine 360° wie im Domain-Viewer um [−180°, 180°] liegen.
+
+| Datei | Ergebnis |
+|---|---|
+| `model_catalogue.json` | `cmc_gem_rdps.meta_path` `cmc_gem_rdps_10km`, `cmc_gem_gdps.meta_path` `cmc_gem_gdps_15km`; sonst unverändert (RDPS-Horizont 84 h passt zum 18-UTC-Lauf). GDPS bleibt bei 384 h, obwohl der 12-UTC-Lauf 240 h reicht; der Horizont wird hier nicht neu gemessen |
+| `model_domains.json` | `cmc_gem_rdps`: Rechteck des rotierten Gitters (`grid`, 268 Punkte, über den Nordpol geschlossen, beginnt bei 179,04° W) statt der Messung; danach `graupel-gen domains --offline`; alle anderen Gebiete unverändert |
+| `chain_zones.json`, `chain_zones.geojson`, `resolver_cases.json` | neu gerechnet (`graupel-gen regions`, nur Natural Earth, keine Anfrage an Open-Meteo); dieselben Zonen mit denselben Ketten, dieselben Prüfpunkte mit denselben Ergebnissen; nur Flächen verschieben sich leicht (z. B. „nur IFS“ Land +8 926 km²) und der Stichpunkt der Zone HRDPS > RDPS > IFS. In `meta.sources` steht die Version von `model_domains.json` nach dem Lauf mit `--offline` (gleiche Form, nur anderer Startpunkt) |
+| `regions.geojson`, `quantities.json` | unverändert; die Ketten der Regionen USA, Kanada und Nordic & Baltic behalten RDPS |
+
+## ICON Global auf dem nativen Gitter, 01.12.2026 (TASK-476, REQ-926)
+
+Wie `icon_d2` und `icon_eu` (TASK-356) liefert Open-Meteo auch `icon_global` seit 30.11.2026 vom nativen ICON-Gitter;
+die Doku der DWD-API nennt dafür das Modell `dwd_icon_global_native`. `meta.json` unter `dwd_icon` bleibt auf dem
+letzten Lauf des Lat-Lon-Gitters stehen (30.11. 12 UTC, verfügbar 16:01 UTC; am 01.12. 22:45 UTC geprüft); die
+laufenden Läufe stehen unter `dwd_icon_global_native` (01.12. 18 UTC, verfügbar 21:39 UTC, Aktualisierung alle 6 h,
+stündlich, `crs_wkt` „ICON Native Grid“ ohne BBOX). In `generator/sources/models.yaml` zeigt `meta_path` auf
+`dwd_icon_global_native`, `grid_meta_path` auf `dwd_icon` (globales Rechteck `BBOX[-90,-180,90,179.75]`). Erzeugt mit
+`graupel-gen catalog --offline`.
+
+| Datei | Ergebnis |
+|---|---|
+| `model_catalogue.json` | `icon_global.meta_path` `dwd_icon_global_native`; sonst unverändert. Horizont 180 h passt zu den nativen Läufen: der 18-UTC-Lauf reicht 120 h (`data_end_time` 06.12. 19 UTC), die Forecast-API liefert in Nairobi Werte bis 09.12. 00 UTC, also 180 h nach dem 12-UTC-Lauf |
+| `model_domains.json` | unverändert: `icon_global` bleibt `global` (Gitter aus `dwd_icon`; ohne dessen Metadaten über die globalen Proben) |
+| `resolver_cases.json`, `regions.geojson`, `chain_zones.json`, `chain_zones.geojson`, `quantities.json` | unverändert; ICON Global steht in keiner Kette |
+
+## ICON-D2 und ICON-EU auf dem nativen Gitter, 01.12.2026 (TASK-356, REQ-769)
+
+Open-Meteo liefert `icon_d2` und `icon_eu` seit 30.11.2026 vom nativen ICON-Gitter (Doku der DWD-API: „Existing API
+URLs now return native grid data automatically“; Sichtweite entfällt). Die Modell-IDs bleiben. `meta.json` unter
+`dwd_icon_d2` und `dwd_icon_eu` bleibt auf dem letzten Lauf des Lat-Lon-Gitters stehen (30.11. 15 bzw. 12 UTC, am
+01.12. 21 UTC geprüft); die laufenden Läufe stehen unter `dwd_icon_d2_native` und `dwd_icon_eu_native` (01.12. 18 bzw.
+15 UTC, Aktualisierung alle 3 h, stündlich, `crs_wkt` „ICON Native Grid“ ohne BBOX). In `generator/sources/models.yaml`
+zeigt `meta_path` auf die nativen Pfade; das neue Feld `grid_meta_path` (kein Katalogfeld) lässt `graupel-gen domains`
+das Gitter-Rechteck weiter aus dem Lat-Lon-Pfad lesen. Erzeugt mit `graupel-gen catalog --offline` und (für die neuen
+Prüfpunkte Hamburg und Warschau) `graupel-gen regions --offline`.
+
+| Datei | Ergebnis |
+|---|---|
+| `model_catalogue.json` | `icon_d2.meta_path` `dwd_icon_d2_native`, `icon_eu.meta_path` `dwd_icon_eu_native`; sonst unverändert (Horizonte 48 h und 120 h passen zu den nativen Läufen: 18-UTC-Lauf von ICON-D2 48 h, ICON-EU 15 UTC 30 h und 12 UTC bis 120 h). `meta.sources` unverändert. Die entfallene Sichtweite (`visibility`) ist keine Größe der Registry, es fehlt also nichts |
+| `model_domains.json` | unverändert, nicht neu vermessen: je 8 Rand-Proben der Forecast-API am 01.12.2026, 0,25° innerhalb und außerhalb der gespeicherten Gebiete in der Mitte jeder Seite, stimmten alle; die zurückgegebenen Gitterpunkte liegen nicht mehr im 0,02°- bzw. 0,0625°-Raster (natives Gitter). Warschau liegt weiter außerhalb von ICON-D2 („No data“) |
+| `resolver_cases.json` | neue Prüfpunkte Hamburg (ICON-D2 > ICON-EU > IFS) und Warschau (HARMONIE-AROME Europe > ICON-EU > IFS, Wolken ICON-EU > IFS 0,25°); `meta.sources` nach dem Lauf mit `--offline` von Hand ergänzt |
+| `quantities.json`, `regions.geojson`, `chain_zones.json`, `chain_zones.geojson` | unverändert |
+
 ## RRFS statt HRRR, 11.11.2026 (TASK-355, REQ-768)
 
 Open-Meteo stellt HRRR (`ncep_hrrr_conus`) am 30.11.2026 ein; Nachfolger ist RRFS (`ncep_rrfs_conus`, 3 km,

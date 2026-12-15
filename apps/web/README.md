@@ -147,16 +147,20 @@ startet `vite preview`).
   auf Viewporthöhe mit `overflow: hidden` setzt, damit die Seite dahinter nicht scrollt (iOS zeigte sonst deren
   Scrollleiste über dem Vollbild); beim Schließen springt die Seite an ihre alte Stelle zurück.
   `<Meteogram>` aus `@graupel/meteogram-react` mit
-  `toMeteogramInput(result)`, Texten aus `useMeteogramI18n()`, Theme nach `data-theme` von `<html>` bzw. der
+  `toMeteogramInput(result)` (darin bekommen die Stunden aus ICON-D2-RUC einen eigenen Kopfteil „RUC“ vor „ICON-D2“,
+  `withRapidUpdateHeaders` in `src/regions/MeteogramPanel/rapidUpdateHeader.ts`, REQ-939; Info-Knopf von ICON-D2 im
+  breitesten Teil, normal „RUC“), Texten aus `useMeteogramI18n()`, Theme nach `data-theme` von `<html>` bzw. der
   Systemeinstellung (`src/state/pageTheme.ts`) und `interaction.zoom: false` (kein Mausrad-Zoom). Ein neues Ergebnis
   desselben Orts und Zeitraums (verschobene oder gezogene Grenze, Neuladen in derselben Stunde) gibt dem Diagramm nur
   neue Daten; ein anderer Ort oder Zeitraum baut es neu (Schlüssel aus Koordinaten und `timeline`, REQ-504). Jeder Modellkopf hat
   den Orangeton seines Modells aus der Wetterkette (`modelHeaderColors` aus `useModelHeaderColors()`, Schrift schwarz
   oder weiß nach Kontrast, siehe „Farben der Modellkette“). Die Zeitachse folgt der
   Markierung, sobald das Ziehen endet. Lade- und Fehlerzustand (Meldung als Fehlerkarte, an Ort und Stelle nur „Erneut versuchen“);
-  „Vorhersage wird aktualisiert …“ erscheint erst, wenn ein Neuladen bei vorhandenem Diagramm länger als 400 ms
-  dauert (`UPDATING_DELAY_MS`), und liegt dann über dem oberen Rand des Diagramms, statt es nach unten zu schieben
-  (REQ-497); ohne Diagramm steht „Vorhersage wird geladen …“ an seiner Stelle. Attribution von Open-Meteo
+  jeder Ladevorgang meldet sich bei der zentralen Ladeanzeige (`useLoadingIndicator`, `src/state/loadingIndicator.tsx`,
+  REQ-955): das erste Laden und ein Neuladen sofort, ein anderer Ort oder eine andere Kette erst nach 400 ms
+  (`LOADING_DELAY_MS`). PC und Tablet zeigen dann „Vorhersage wird geladen …“ mit drehendem Symbol mitten in der
+  Ortszeile, beim ersten Laden ohne Tages-Slider und Meteogramm; das Telefon beim ersten Laden und Neuladen den Kasten
+  des Tages-Sliders, sonst das drehende Symbol im Ortsfeld; im Vollbild steht die Anzeige unter den Modellköpfen. Attribution von Open-Meteo
   mit Link aus `result.attribution` in der Fußzeile des Meteogramms („Weather data by Open-Meteo.com“, sonst nichts;
   Lizenz und Hinweis auf die Veränderung stehen im Info-Popup, Tab About, REQ-478).
   Die Fußzeile ist dreiteilig (REQ-464): links Ort und Zeit, in der Mitte die Domain in Kurzform (`centerLabel` des
@@ -420,6 +424,18 @@ Höhe eines Orts (GPS, Kartenpunkt, manche Suchtreffer), holt sie die Elevation-
   exportiert) und immer angezeigt, wenn der gewählte Ort dieselben Koordinaten hat (auf vier Nachkommastellen,
   `favoriteName`), also auch nach Wahl aus dem Menü, und dann allein (ohne Koordinaten). Der Ort selbst bleibt dabei
   ohne Namen; wird der Favorit entfernt, zeigt das Feld wieder die Koordinaten.
+- Favoriten mit gewechselten Modellen (REQ-936, `state/favorites.ts`): Ein Favorit speichert neben dem Ort die
+  Wechsel (`switches`, `ModelSwitch[]` in Kettenfolge; fehlt: Auto-Kette, so auch alle älteren Favoriten). Ein Eintrag
+  ist derselbe bei gleichem Ort und gleichen Wechseln (`sameFavorite`); ein Ort kann so mehrere Einträge haben. Mit
+  Modellwechsel an leuchtet der Stern für Ort und gerade geltende Wechsel (`useFavoriteSwitches`, `hasFavorite`), ein
+  Druck legt einen weiteren Eintrag an (mit dem Namen des ersten Eintrags des Orts) bzw. entfernt nur den passenden
+  (`toggleFavorite`); die Wahl aus der Liste setzt die Wechsel des Eintrags oder Auto (`setSwitches`, Vorrang vor
+  REQ-935; ein Modell ohne Daten am Ort ergibt Auto). Mit Modellwechsel aus zeigt die Liste je Ort den ersten Eintrag
+  (`shownFavorites`), der Stern steht für alle Einträge des Orts. Beschriftung (DEC-204): Desktop und Tablet zeigen
+  hinter dem Namen die Kurznamen der gewechselten Modelle in Orange (`--color-favorite-switched`), das Telefon einen
+  orangen Punkt mit „Gewechselte Modelle: …“ als Namen. Umbenennen gilt je Eintrag; der Alias im Suchfeld kommt vom
+  Eintrag mit den geltenden Wechseln, sonst vom ersten Kartenpunkt-Eintrag des Orts. Export und Import nehmen die
+  Wechsel mit und führen nach Ort und Wechseln zusammen.
 - Karte (`MapDialog`, Vollbild wie in der Desktop-App, REQ-475): Karte über die ganze Fläche, Zoom oben rechts,
   Abbrechen und OK unten rechts, keine Kopfzeile. `map: "opentopomap"` zeigt OpenTopoMap-Kacheln mit Leaflet,
   `map: "maptoolkit"` die Maptoolkit-Wanderkarte mit MapLibre (Logo unten links). Mit beiden setzt ein Klick den
@@ -464,6 +480,7 @@ Schnittstelle, auch für das Meteogramm):
 | `data` | geladene Modelldaten (`catalogue`, `registry`, `domains`, `regions`) oder `null` |
 | `setChain(chain, cloudChain?)` | wechselt auf `manual`; Einträge sind Katalog-IDs oder Modelle mit eigenem Horizont, unbekannte fallen weg; `cloudChain` weggelassen behält die aktuelle Wolkenkette (aus dem Auto-Modus die Auto-Wolkenkette, die dem Ort folgt), `null` schaltet sie ab |
 | `setAuto()` | zurück zur Auto-Kette |
+| `reset()` | „Modelle zurücksetzen“ (REQ-959): entfernt alle gewechselten Modelle und alle verschobenen Grenzen in einem Zug, danach `mode: "auto"` mit der Auto-Wolkenkette |
 
 Außerhalb eines Providers liefert `useChainSelection()` eine leere Auswahl mit `status: "loading"`,
 `useOptionalChainSelection()` dagegen `null`. Die manuelle Kette wird nicht gespeichert. Ein neu geladener Ort (auch

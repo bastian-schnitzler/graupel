@@ -149,7 +149,9 @@ describe("computeAreaScales", () => {
       top: 174,
       bottom: 299,
     });
-    expect(wind.left!.max).toBe(100);
+    // REQ-949: the wind axis reaches the area's top edge, so the step above the arrows' share.
+    expect(wind.left!.max).toBe(150);
+    expect(wind.left!.paddingTop).toBe(0);
     expect(convective.bySeries[0]).toMatchObject({ max: 1100, top: 434, bottom: 499 });
     expect(convective.bySeries[1]).toMatchObject({
       max: 165,

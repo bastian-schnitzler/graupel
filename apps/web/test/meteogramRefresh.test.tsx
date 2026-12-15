@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * Refresh button of the meteogram (REQ-637): on the desktop it stands in the card's button column between "save as"
- * and full screen, named in every language; a click loads the place's forecast anew past the cache, with the message
- * of the first load over the chart until the new forecast is there. Not on a phone, where pulling the chart down
- * reloads (REQ-638).
+ * and full screen, named in every language; a click loads the place's forecast anew past the cache, with the one
+ * loading display in the header row until the new forecast is there (REQ-955). Not on a phone, where pulling the chart
+ * down reloads (REQ-638).
  */
 import type { ForecastResult } from "@graupel/download";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -13,6 +13,7 @@ import { ConfigProvider, DEFAULT_CONFIG } from "../src/config/index.ts";
 import { I18nProvider, LANGUAGES, translate } from "../src/i18n/index.ts";
 import { DaySlider } from "../src/regions/DaySlider/index.ts";
 import { MeteogramPanel } from "../src/regions/MeteogramPanel/index.ts";
+import { HeaderStatusProvider, useHeaderStatusRef } from "../src/state/headerStatus.tsx";
 import {
   ChainProvider,
   DaySelectionProvider,
@@ -55,6 +56,11 @@ function loaderWithPending() {
   return { loader, pending };
 }
 
+/** Stand-in for the place row's slot (REQ-940, REQ-955), as LocationPicker registers it on a PC and a tablet. */
+function HeaderSlot() {
+  return <div className="location__status-slot" data-testid="header-slot" ref={useHeaderStatusRef()} />;
+}
+
 function renderPanel(loader: ForecastLoader) {
   return render(
     <ConfigProvider config={DEFAULT_CONFIG}>
@@ -63,8 +69,11 @@ function renderPanel(loader: ForecastLoader) {
           <ChainProvider>
             <ForecastProvider loader={loader}>
               <DaySelectionProvider>
-                <DaySlider />
-                <MeteogramPanel />
+                <HeaderStatusProvider>
+                  <HeaderSlot />
+                  <DaySlider />
+                  <MeteogramPanel />
+                </HeaderStatusProvider>
               </DaySelectionProvider>
             </ForecastProvider>
           </ChainProvider>
@@ -93,10 +102,11 @@ describe("refresh button of the meteogram (REQ-637)", () => {
     fireEvent.click(refresh);
     expect(loader).toHaveBeenCalledTimes(2);
     expect(loader.mock.calls[1]![0].refresh).toBe(true);
-    // At once, in the day slider's box over the days, the chart stays: the first load's message (REQ-737).
+    // REQ-955: at once, in the header row's slot, the chart and the days stay; no box over the days.
     const message = screen.getByTestId("forecast-loading");
     expect(message.textContent).toBe(translate("en", "forecast.loading"));
-    expect(message.closest('[data-region="day-slider"]')).not.toBeNull();
+    expect(message.closest('[data-testid="header-slot"]')).not.toBeNull();
+    expect(screen.queryByTestId("day-slider-loading")).toBeNull();
     expect(screen.getByTestId("meteogram-scroll")).toBeTruthy();
 
     await act(async () => pending[0]!(forecastFixture()));

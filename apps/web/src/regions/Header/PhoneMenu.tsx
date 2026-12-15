@@ -1,20 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { AvalancheLink, useAvalancheLink } from "../../avalanche/AvalancheLink.tsx";
 import { LanguageSelect } from "../../components/LanguageSelect.tsx";
 import { useConfig } from "../../config/index.ts";
 import { InstallDialog, infoTabLabel, useInfoDialog, useSettingsDialog } from "../../dialogs/index.ts";
 import { useI18n } from "../../i18n/index.ts";
 import {
+  AvalancheIcon,
   ChevronDownIcon,
   ClockIcon,
   DownloadIcon,
   GlobeIcon,
   InfoIcon,
   MenuIcon,
+  ResetIcon,
   SettingsIcon,
 } from "../../icons/index.ts";
-import { useHistory, type AppModeStore, type InstallPromptStore } from "../../state/index.ts";
+import {
+  useChainSelection,
+  useDeviceClass,
+  useHistory,
+  type AppModeStore,
+  type InstallPromptStore,
+} from "../../state/index.ts";
 import { HistoryDialog } from "../History/HistoryDialog.tsx";
 import { formatFetchDay } from "../History/format.ts";
 import { useDownload } from "./useDownload.ts";
@@ -32,10 +41,13 @@ export interface PhoneMenuProps {
  * row, after the favourites. It opens a panel below it with, from the top, the language picker (only with more than one
  * language), "install app" in the accent colour on the website while the installation is offered (REQ-425) and the
  * settings do not hide it (REQ-809), settings, a divider and info, help (REQ-853), imprint and privacy, which open the
- * info popup at their tab (the phone's footer has no links).
+ * info popup at their tab (the phone's footer has no links). On a phone with the avalanche report button switched on,
+ * its link stands below the divider after the settings, followed by a divider of its own (REQ-922, DEC-193).
  * In the installed app, once the place has an earlier fetch, "History" stands before settings and opens the history's
  * dialog (REQ-684); it names the day of the fetch shown, the current values' as well as an archived one's (REQ-726).
  * Its clock is gold with the current values while they are at most 20 minutes old (REQ-757), checked again on opening.
+ * Once the user changed the model chain (a switched model or a moved boundary), a group of its own below privacy, after
+ * a divider, offers "Reset models" (REQ-959); not on a tablet, which has that button in the footer's row (REQ-973).
  * A choice closes it, as do a second tap on the button, a tap beside it and Escape. Opening and closing leave the page
  * where it is (REQ-574): the panel floats over the page and takes no focus.
  */
@@ -52,6 +64,13 @@ export function PhoneMenu({ appMode, installPrompt }: PhoneMenuProps) {
   const { languages, legal } = useConfig();
   const download = useDownload(appMode, installPrompt);
   const [open, setOpen] = useState(false);
+  // The phone's menu also serves a tablet; only a phone has the avalanche report here (DEC-193).
+  const deviceClass = useDeviceClass();
+  const phone = deviceClass === "phone";
+  // "Reset models" once the user changed the chain (REQ-959); a tablet has it in the footer's row instead (REQ-973).
+  const chain = useChainSelection();
+  const resetShown = deviceClass !== "tablet" && chain.mode === "manual";
+  const avalancheShown = useAvalancheLink() !== null;
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -140,10 +159,25 @@ export function PhoneMenu({ appMode, installPrompt }: PhoneMenuProps) {
           )}
         {item(<SettingsIcon />, t("header.settings"), settings.open, { haspopup: "dialog" })}
         <hr className="phone-menu__divider" />
+        {/* The avalanche report below the settings, set apart (REQ-922, DEC-193); a tablet has it in the place row. */}
+        {phone && (
+          <AvalancheLink className="phone-menu__item" labelled onClick={() => setOpen(false)}>
+            {(link) => (
+              <>
+                <AvalancheIcon />
+                {link.label}
+              </>
+            )}
+          </AvalancheLink>
+        )}
+        {phone && avalancheShown && <hr className="phone-menu__divider" />}
         {item(<InfoIcon />, t("footer.info"), () => info.open("about"), { haspopup: "dialog" })}
         {item(null, infoTabLabel("help", legal.imprint, t), () => info.open("help"), { haspopup: "dialog" })}
         {item(null, infoTabLabel("imprint", legal.imprint, t), () => info.open("imprint"), { haspopup: "dialog" })}
         {item(null, t("footer.privacy"), () => info.open("privacy"), { haspopup: "dialog" })}
+        {/* Below privacy, set apart, while the user's own model choice stands (REQ-959). */}
+        {resetShown && <hr className="phone-menu__divider" />}
+        {resetShown && item(<ResetIcon />, t("modelChain.reset"), chain.reset)}
       </div>
       {download.instructions && <InstallDialog onClose={download.closeInstructions} onInstall={download.install} />}
       {historyOpen && <HistoryDialog onClose={() => setHistoryOpen(false)} />}

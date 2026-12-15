@@ -22,6 +22,7 @@ import {
   validateConfig,
 } from "../src/config/index.ts";
 import { translate } from "../src/i18n/index.ts";
+import { failRequests, firstLoadEnded } from "./firstLoadEnded.ts";
 import {
   ARTIFACT_NAME,
   checkSiteEntries,
@@ -135,13 +136,17 @@ describe("domain configurations", () => {
     for (const tld of ["at", "it", "eu"] as const) expect(privacy(tld)).toEqual({ swissNotice: false });
   });
 
-  it.each(TLDS)("renders the page with %s in its fallback language", (tld) => {
+  it.each(TLDS)("renders the page with %s in its fallback language", async (tld) => {
     vi.spyOn(navigator, "languages", "get").mockReturnValue(["pl-PL"]);
+    // Day slider and meteogram stand once the first load has ended (REQ-955): it fails at once here.
+    failRequests();
     const { container } = render(
       <ConfigProvider config={domain(tld)}>
         <App />
       </ConfigProvider>,
     );
+    await firstLoadEnded();
+    vi.unstubAllGlobals();
     expect(document.documentElement.lang).toBe(EXPECTED[tld].language);
     expect(screen.getByRole("region", { name: translate(EXPECTED[tld].language, "region.location.title") })).toBeTruthy();
     const regions = [...container.querySelectorAll("[data-region]")].map((el) => el.getAttribute("data-region"));

@@ -140,6 +140,12 @@ describe("third-party notice", () => {
     expect(notice).toMatch(/logo and favicon[\s\S]*`scripts\/graupel-cloud\.svg`[\s\S]*GPL-3\.0-or-later/);
   });
 
+  // REQ-918: the meteogram draws a thunderstorm with Lucide's "zap" or "cloud-lightning" (REQ-924), no hail cloud.
+  it("names the Lucide icons the meteogram draws: Zap and CloudLightning, no CloudHail (REQ-918)", () => {
+    expect(notice).toContain("contains the Lucide icons `Zap` and `CloudLightning` (ISC, text below)");
+    expect(notice).not.toContain("CloudHail");
+  });
+
   it("names Open-Meteo (CC BY 4.0) and the map providers", () => {
     expect(notice).toContain("derived from [Open-Meteo.com](https://open-meteo.com/) data (CC BY 4.0)");
     expect(notice).toMatch(/\| \[Open-Meteo\.com\]\(https:\/\/open-meteo\.com\/\) \|.*CC BY 4\.0/);

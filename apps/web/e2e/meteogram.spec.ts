@@ -441,8 +441,9 @@ test.describe("phone touch", () => {
     await swipe(from, { x: (await center(cards.nth(5))).x, y: from.y });
     await expect.poll(() => visibleRange(page)).toEqual([start + 5 * DAY_MS, start + 7 * DAY_MS]);
 
-    // The page may still scroll up and down over the days; a vertical swipe leaves the selection alone.
-    expect(await cards.nth(2).evaluate((element) => getComputedStyle(element).touchAction)).toBe("pan-y pinch-zoom");
+    // The page may still scroll up and down over the days; a vertical swipe leaves the selection alone. No pinch-zoom on
+    // a phone held upright (REQ-919).
+    expect(await cards.nth(2).evaluate((element) => getComputedStyle(element).touchAction)).toBe("pan-y");
     const card = await center(cards.nth(2));
     await swipe(card, { x: card.x, y: card.y - 200 });
     await expect(marker).toHaveAttribute("data-start", "5");

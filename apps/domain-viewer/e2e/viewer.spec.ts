@@ -66,7 +66,8 @@ async function zoomTo(page: Page, lon: number, lat: number, zoom: number) {
 
 test("lists all models by group and draws the regional domains", async ({ page }) => {
   const rows = page.locator("#list .model");
-  await expect(rows).toHaveCount(47);
+  // 46 models since NAM left the catalogue (REQ-931).
+  await expect(rows).toHaveCount(46);
   // Global models are listed (without checkbox), regional ones with a checkbox.
   await expect(page.locator("#list .model:not(:has(input))")).toHaveCount(22);
   await expect(page.locator('#list .model[data-model="ecmwf_ifs"]')).toContainText("IFS");
@@ -88,9 +89,9 @@ test("shows every regional polygon including RDPS over the pole", async ({ page 
   await page.locator("#list h2.group", { hasText: "Intercontinental" }).locator("input").check();
   await expect(rdps).not.toHaveClass(/off/);
   await expect.poll(() => paths.count()).toBeGreaterThan(before);
-  // All 25 regional models are on now: every checkbox ticked.
+  // All 24 regional models (without NAM, REQ-931) are on now: every checkbox ticked.
   const boxes = page.locator("#list .model input");
-  await expect(boxes).toHaveCount(25);
+  await expect(boxes).toHaveCount(24);
   for (const box of await boxes.all()) await expect(box).toBeChecked();
   // Greenland lies in the RDPS domain (the wedge at 43.5° to 48.6° W included).
   await zoomTo(page, -46, 70, 3);

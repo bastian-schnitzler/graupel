@@ -5,8 +5,6 @@ import { toMeteogramInput } from "@graupel/download";
 import { buildLocationLabel, formatGeneratedAt, type MeteogramController, type MeteogramInput } from "@graupel/meteogram";
 import {
   useCallback,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,14 +14,16 @@ import {
 import { createPortal } from "react-dom";
 import { siteDomain, useConfig } from "../../config/index.ts";
 import { useI18n, useMeteogramI18n } from "../../i18n/index.ts";
-import { RefreshIcon } from "../../icons/index.ts";
+import { RefreshIcon, ResetIcon } from "../../icons/index.ts";
+import { useChainSelection } from "../../state/chain.ts";
 import { useForecast } from "../../state/forecast.ts";
 import { FORECAST_FAILURE_DETAIL, forecastFailure } from "../../state/forecastFailure.ts";
 import { useFavorites } from "../../state/favorites.ts";
+import { useFavoriteSwitches } from "../../state/favoriteSwitches.ts";
 import { useLocation } from "../../state/location.tsx";
 import { samePlace } from "../../state/place.ts";
 import { placeLabel } from "../../state/placeLabel.ts";
-import { useForecastDays, type ForecastDay } from "../../state/days.ts";
+import { useDaySelection, useForecastDays, type ForecastDay } from "../../state/days.ts";
 import { setLegend, useDaySlider, useLegend, useModelHeaders } from "../../state/displaySettings.ts";
 import {
   BOUNDARY_STYLES,
@@ -41,9 +41,13 @@ import { useNarrowPage } from "../../state/narrowPage.ts";
 import { useErrorNotice } from "../../state/notices.ts";
 import { useFooterSlot } from "../../state/footerSlot.tsx";
 import { useSliderCaptionSlot } from "../../state/sliderCaption.tsx";
+import { useHeaderStatusSlot } from "../../state/headerStatus.tsx";
+import { useLoadingIndicator, useLoadingInHeader } from "../../state/loadingIndicator.tsx";
+import { ChartStatus, HeaderPullSymbol, HeaderStatus } from "./ChartStatus.tsx";
 import { MeteogramFullscreen } from "./MeteogramFullscreen.tsx";
 import { MeteogramImageActions } from "./MeteogramImageActions.tsx";
 import { ModelHeaderInfo } from "./ModelHeaderInfo.tsx";
+import { withRapidUpdateHeaders } from "./rapidUpdateHeader.ts";
 import { legendCardFits, MeteogramLegend, useDrawnLegend, useSideLegendWidth } from "./MeteogramLegend.tsx";
 import { useChartMinFontSize } from "../../state/chartFontSize.ts";
 import {
@@ -67,26 +71,10 @@ import { useMeteogramToggles } from "./useMeteogramToggles.ts";
 import { usePortraitSpace } from "./usePortraitSpace.ts";
 import { useVisibleWidth } from "./useVisibleWidth.ts";
 import { useCardTools } from "./useCardTools.ts";
+import { useKeptScrollPlace } from "./useKeptScrollPlace.ts";
 import { usePullToRefresh } from "./usePullToRefresh.ts";
 import { isDoubleTap, type Tap } from "./phoneFullscreen.ts";
 import "./MeteogramPanel.css";
-
-/** How long a reload runs before "Updating forecast…" appears (REQ-497). */
-export const UPDATING_DELAY_MS = 400;
-
-/** True once `active` has lasted `delayMs`: a quick rebuild (e.g. a moved boundary) shows no message (REQ-497). */
-function useDelayed(active: boolean, delayMs: number): boolean {
-  const [elapsed, setElapsed] = useState(false);
-  useEffect(() => {
-    if (!active) return;
-    const timer = setTimeout(() => setElapsed(true), delayMs);
-    return () => {
-      clearTimeout(timer);
-      setElapsed(false);
-    };
-  }, [active, delayMs]);
-  return active && elapsed;
-}
 
 /** How the full-screen view was opened: only a view opened by turning the phone closes when it is turned back. */
 type FullscreenOpener = "user" | "rotation";
@@ -211,15 +199,7 @@ export function MeteogramPanel() {
   const toggles = useMeteogramToggles();
   const i18n = useMeteogramI18n();
   const theme = usePageTheme();
-  const {
-    status,
-    result,
-    error,
-    reload,
-    refreshing = false,
-    placeChanging = false,
-    previewingCloud = false,
-  } = useForecast();
+  const { status, result, error, reload, refreshing = false, previewingCloud = false } = useForecast();
   // Each model header in the model's shade of the weather chain (REQ-443), with the chain cards' text colours. The
   // shades follow the models the chart draws (the shown result's chain), which may differ from the selected chain: the
   // previous place's chart while the new one loads, an archived fetch, a replacement model (REQ-770).
@@ -229,38 +209,44 @@ export function MeteogramPanel() {
   useErrorNotice("forecast", failure ? "forecast.error" : null, failure ? FORECAST_FAILURE_DETAIL[failure] : null);
   const { visibleRange, days, timeZone } = useForecastDays();
   const todayKey = useTodayKey(days, timeZone);
-  // On a phone and a tablet a new place's load shows no message over the chart: the place field's symbol turns instead
-  // and the previous place's chart stands until the new one is there (REQ-751). The desktop keeps the message
-  // (REQ-497).
   const phone = usePhone();
-  const fieldLoading = phone && placeChanging;
-  const updating = useDelayed(status === "loading" && result !== undefined && !fieldLoading, UPDATING_DELAY_MS);
-  // A reload the user asked for (REQ-637) shows the message of the first load at once, in the day slider's box (REQ-737).
-  const reloading = refreshing && result !== undefined;
+  // The one loading display (REQ-955): what the page's loading indicator shows, and where. On a PC and a tablet it
+  // stands in the place row (`inHeader`) for every load; there the first load without a forecast shows neither the
+  // chart's card nor the legend until it has ended. On a phone the day slider's box and the place field show it.
+  const loading = useLoadingIndicator();
+  const loadingInHeader = useLoadingInHeader();
+  const firstLoadWaits = loadingInHeader && status === "loading" && result === undefined;
   const daySliderShown = useDaySlider().enabled;
 
   // The chart and its image name the place as the search field does: the own name of a renamed favourite at the place
   // (REQ-535, as REQ-489), else its own name, else its coordinates in the active language, which the footer puts before
   // the elevation (REQ-536). The selected place gives the name while the forecast is its own; the forecast (perhaps
   // from the cache, perhaps of the place before) only its point. A map point's elevation arrives after its forecast
-  // started (no new load): the footer takes it from the place.
+  // started (no new load): the footer takes it from the place. So does every place of its own (REQ-952): the elevation
+  // line and the footer, on screen and in the picture, show the place's elevation from the elevation API, not one a
+  // forecast from before carries, and none while it is still asked for.
   const { favorites } = useFavorites(config.favorites.presets);
+  // REQ-936: of several entries of the place, the one with the switched models now names it, as in the search field.
+  const favoriteSwitches = useFavoriteSwitches();
   const { place } = useLocation();
   const own = result !== undefined && samePlace(place, { lat: result.location.latitude, lon: result.location.longitude });
   const label = useMemo(() => {
     if (!result) return null;
     const { name = "", latitude: lat, longitude: lon } = result.location;
-    return placeLabel(own ? place : { name, lat, lon }, favorites, locale, t);
-  }, [result, own, place, favorites, locale, t]);
+    return placeLabel(own ? place : { name, lat, lon }, favorites, locale, t, favoriteSwitches);
+  }, [result, own, place, favorites, locale, t, favoriteSwitches]);
   const placeElevation = own ? place.elevation : undefined;
   const input = useMemo(() => {
     if (!result) return null;
-    const value = toMeteogramInput(result);
+    // ICON-D2's first hours in a header part of their own, "RUC" (REQ-939): in the card, on the whole screen and in the
+    // copied or saved picture.
+    const value = withRapidUpdateHeaders(toMeteogramInput(result));
     if (!value.location || label === null) return value;
     const location = { ...value.location, name: label };
-    if (typeof location.elevation !== "number" && placeElevation !== undefined) location.elevation = placeElevation;
+    if (placeElevation !== undefined) location.elevation = placeElevation;
+    else if (own) delete location.elevation;
     return { ...value, location };
-  }, [result, label, placeElevation]);
+  }, [result, label, own, placeElevation]);
   // On a phone the embedded chart only scrolls; the full-screen view is opened by turning it (REQ-531, REQ-532). A
   // tablet has the phone's design, but a double tap on the chart and a button in the footer open the view (REQ-728).
   const tablet = useTablet();
@@ -336,7 +322,7 @@ export function MeteogramPanel() {
   // On a phone in portrait the chart shows 4.5 days on the screen's width (REQ-554), wider for a longer time range. Its
   // scale is fixed, that of the full forecast (REQ-585, REQ-741): with fewer days chosen or loaded it is narrower but
   // as high, with text, lines and symbols as large. It starts at the first selected day, with all days at yesterday
-  // (REQ-583): scrolled back to the left edge when a chart or a time range is new.
+  // (REQ-583): scrolled back to the left edge for a new selection; another place keeps the days shown (REQ-960).
   const phoneLandscape = usePhoneLandscape();
   const portrait = phone && !phoneLandscape;
   const timeline = result?.timeline;
@@ -455,22 +441,25 @@ export function MeteogramPanel() {
     () => (phone ? { ...options, ...NARROW_CHART_OPTIONS, tooltipTexts: i18n.shortTooltipTexts } : options),
     [options, phone, i18n],
   );
-  // The phone's footer links take the chart's smallest font size (REQ-552).
-  const rangeKey = shownRange ? `${shownRange.start}|${shownRange.end}` : "";
-  const scrollToStart = portraitLayout !== null;
   // On a phone in portrait only the data source and the data's time below the chart (REQ-616).
   const sourceTime = useMemo(() => (input ? dataTime(input, i18n.locale) : null), [input, i18n.locale]);
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (element && scrollToStart) element.scrollLeft = 0;
-    // Keyed by chart and range only: a reload with the same range keeps where the user scrolled to.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chartKey, rangeKey, portrait, input !== null]);
+  // Where the chart scrolls sideways it starts at the first selected day, at its first build and with a new selection in
+  // the day slider (REQ-583); another place or a reload keeps the time at the left edge (REQ-960).
+  const { selection: chosenDays } = useDaySelection();
+  const keepScrollPlace = useKeptScrollPlace(
+    scrollRef,
+    portraitLayout !== null && input !== null,
+    shownRange,
+    chartKey,
+    chosenDays,
+    portraitLayout?.widthFactor,
+  );
+  // The phone's footer links take the chart's smallest font size (REQ-552).
   useChartMinFontSize(scrollRef, `${chartKey}|${input !== null}|${portraitLayout?.widthFactor ?? 1}`);
   // On a phone in portrait pulling the chart down at the top of the page loads the forecast anew (REQ-638), as the
   // desktop's refresh button does; so does pulling the page there from the header, the place row or the day slider, on
-  // a phone and a tablet (REQ-750). The chart goes back to its place at once; the day slider's box says that it loads
-  // (REQ-737).
+  // a phone and a tablet (REQ-750). The chart goes back to its place at once; the loading display says that it loads:
+  // on a phone the day slider's box (REQ-737), on a tablet the middle of the place row (REQ-955).
   const pullEnabled = portrait && input !== null;
   const [pullReload, setPullReload] = useState(false);
   if (pullReload && !refreshing) setPullReload(false);
@@ -480,6 +469,22 @@ export function MeteogramPanel() {
     reload();
   }, [reload]);
   usePullToRefresh(cardRef, scrollRef, pullEnabled, pullRefresh, pullLoading);
+
+  // REQ-955: "Loading forecast…" with the turning refresh symbol for every load the indicator shows (a first load and a
+  // reload at once, another place or chain after LOADING_DELAY_MS, REQ-497). On a PC and a tablet in the place row's
+  // free room, plain text (REQ-940); in the full-screen view, which covers that row, in every class below the model
+  // headers' row. A phone shows it in the day slider's box and the place field (DaySlider, LocationPicker); only with
+  // the slider switched off a first load or reload stands in the meteogram instead.
+  const statusText = loading.shown ? t("forecast.loading") : null;
+  const headerSlot = useHeaderStatusSlot();
+  const headerStatus = loadingInHeader && !fullscreen.isOpen ? statusText : null;
+  const fullscreenStatus = fullscreen.isOpen && statusText !== null ? <ChartStatus text={statusText} /> : null;
+  const chartStatus =
+    !loadingInHeader && !fullscreen.isOpen && !daySliderShown && loading.event === "first" && result !== undefined
+      ? statusText
+      : null;
+  // On a tablet the symbol that appears and turns with a pull stands in the middle of the place row (REQ-955).
+  const pullSymbol = loadingInHeader && pullEnabled && headerStatus === null;
 
   // On a phone and a tablet in portrait the data source with the data's time and the copy and share buttons share the
   // footer's row (REQ-729): on a tablet the line left and the buttons right, on a phone the buttons left and the line
@@ -515,6 +520,38 @@ export function MeteogramPanel() {
     />
   );
 
+  // "Reset models" while the user's own model choice stands (REQ-959): a switched model or a moved boundary. Only a
+  // symbol, named by its tooltip. On the desktop in the room left of the plot, level with the copy button on the right;
+  // on a tablet the last button of the footer's row, after full screen (REQ-973); a phone has it in its menu.
+  const chain = useChainSelection();
+  const resetButton = (className: string) =>
+    chain.mode === "manual" ? (
+      <button
+        type="button"
+        className={className}
+        aria-label={t("modelChain.reset")}
+        title={t("modelChain.reset")}
+        onClick={chain.reset}
+        data-testid="meteogram-reset-models"
+      >
+        <ResetIcon />
+      </button>
+    ) : null;
+
+  // On a PC and a tablet the loading display in the place row's free room (REQ-940, REQ-955); before a pull's release
+  // only its symbol, which turns with the pull.
+  const headerPortal = headerSlot
+    ? headerStatus !== null
+      ? createPortal(<HeaderStatus text={headerStatus} />, headerSlot)
+      : pullSymbol
+        ? createPortal(<HeaderPullSymbol />, headerSlot)
+        : null
+    : null;
+
+  // REQ-955: on a PC and a tablet the first load without a forecast shows no meteogram and no legend until it has
+  // ended; below the place row only the model chain stands meanwhile.
+  if (firstLoadWaits) return headerPortal;
+
   return (
     <>
       {legendCard && legend("card")}
@@ -539,28 +576,26 @@ export function MeteogramPanel() {
       >
         {legendShown && !narrow && sideLegendWidth !== null && legend("side", sideLegendWidth)}
         {/*
-         * Pull to refresh (REQ-638): no arrow over the chart; the day slider's box above shows the refresh symbol while
-         * pulling and "Loading forecast…" while the forecast loads anew (REQ-737).
+         * The desktop's "reset models" (REQ-959) at the top left, where the chart takes the card's whole width in the room
+         * left of the plot (as wide as the right one, REQ-613), else beside the chart.
+         */}
+        {result && input && !actionsInFooter && !phone && resetButton("icon-button meteogram-card__reset")}
+        {/*
+         * Pull to refresh (REQ-638): no arrow over the chart; the loading display shows the refresh symbol while pulling
+         * and "Loading forecast…" while the forecast loads anew (REQ-737, REQ-955).
          */}
         <div className="meteogram" data-region="meteogram" aria-busy={status === "loading"}>
           {/*
-           * "Loading forecast…" stands once, in the day slider's box above (REQ-737); here only while the slider is
-           * switched off: without a forecast yet in place of the chart.
+           * On a phone "Loading forecast…" stands once, in the day slider's box above (REQ-737); here only while the
+           * slider is switched off: without a forecast yet in place of the chart.
            */}
-          {status === "loading" && !result && !daySliderShown && (
+          {!loadingInHeader && status === "loading" && !result && !daySliderShown && (
             <p className="meteogram__status" role="status" data-testid="forecast-loading">
               {t("forecast.loading")}
             </p>
           )}
-          {/*
-           * A reload that takes a while: the message lies over the chart instead of pushing it down (REQ-497). A reload
-           * the user asked for says so in the day slider's box (REQ-737), here only while the slider is switched off.
-           */}
-          {(reloading ? !daySliderShown : updating) && (
-            <p className="meteogram__status meteogram__status--overlay" role="status" data-testid="forecast-loading">
-              {t(reloading ? "forecast.loading" : "forecast.updating")}
-            </p>
-          )}
+          {/* A phone's reload with the slider switched off: over the chart, which it does not move (REQ-497). */}
+          {chartStatus !== null && <ChartStatus text={chartStatus} />}
           {/* The message is a card (REQ-492); in place only the retry button. */}
           {status === "error" && (
             <div className="meteogram__error" data-testid="forecast-error">
@@ -600,6 +635,7 @@ export function MeteogramPanel() {
                   } as CSSProperties
                 }
                 data-testid="meteogram-scroll"
+                onScroll={portraitLayout ? keepScrollPlace : undefined}
                 onDoubleClick={phone && !tablet ? undefined : fullscreen.open}
                 onClick={tablet ? openOnDoubleTap : undefined}
               >
@@ -633,6 +669,7 @@ export function MeteogramPanel() {
                   closeOnDoubleClick={!phone}
                   controls={!phone}
                   closable={tablet}
+                  status={fullscreenStatus}
                 />
               )}
             </>
@@ -642,6 +679,7 @@ export function MeteogramPanel() {
         {portrait && input?.location && captionSlot
           ? createPortal(<span data-testid="meteogram-place">{buildLocationLabel(input.location)}</span>, captionSlot)
           : null}
+        {headerPortal}
         {result && input && actionsInFooter && footerSlot
           ? createPortal(
               <>
@@ -660,6 +698,8 @@ export function MeteogramPanel() {
                       <FullscreenIcon />
                     </button>
                   )}
+                  {/* A tablet's "reset models" last, after full screen (REQ-973). */}
+                  {tablet && resetButton("icon-button meteogram-actions__button")}
                 </MeteogramImageActions>
                 {sourceInFooter && !tablet ? sourceLine : null}
               </>,

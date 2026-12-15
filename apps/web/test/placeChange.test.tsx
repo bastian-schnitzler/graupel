@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Bastian Schnitzler
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
- * A change of place on a phone and a tablet (REQ-751): the place field's GPS symbol turns into a turning refresh symbol
- * until the new place's forecast is there; no message over the meteogram, the previous place's chart stands meanwhile.
- * The desktop keeps "Updating forecast…" over the chart (REQ-497). The first load keeps the day slider's box (REQ-737).
+ * A change of place on a phone (REQ-751, REQ-955): once the load takes longer than LOADING_DELAY_MS, the place field's
+ * GPS symbol turns into a turning refresh symbol until the new place's forecast is there; no text, no card, no message
+ * over the meteogram, the previous place's chart stands meanwhile. The first load and a reload keep the day slider's
+ * box (REQ-737). On a PC the place field keeps its GPS symbol; the one display stands in the header row's slot
+ * (REQ-955, HeaderStatusProvider; more in updatingMessage.test.tsx).
  */
 import type { ForecastResult } from "@graupel/download";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -17,11 +19,12 @@ import { I18nProvider } from "../src/i18n/index.ts";
 import { DaySlider } from "../src/regions/DaySlider/index.ts";
 import { LocationPicker } from "../src/regions/LocationPicker/index.ts";
 import { MeteogramPanel } from "../src/regions/MeteogramPanel/index.ts";
-import { UPDATING_DELAY_MS } from "../src/regions/MeteogramPanel/MeteogramPanel.tsx";
+import { HeaderStatusProvider } from "../src/state/headerStatus.tsx";
 import {
   ChainProvider,
   DaySelectionProvider,
   ForecastProvider,
+  LOADING_DELAY_MS,
   LocationProvider,
   PHONE_QUERY,
   useForecast,
@@ -92,11 +95,13 @@ function renderPage(loader: ForecastLoader) {
             <ChainProvider>
               <ForecastProvider loader={loader}>
                 <DaySelectionProvider>
-                  <LocationPicker searchDelay={0} services={{ fetchElevation: async () => undefined }} />
-                  <ChooseInnsbruck />
-                  <Reload />
-                  <DaySlider />
-                  <MeteogramPanel />
+                  <HeaderStatusProvider>
+                    <LocationPicker searchDelay={0} services={{ fetchElevation: async () => undefined }} />
+                    <ChooseInnsbruck />
+                    <Reload />
+                    <DaySlider />
+                    <MeteogramPanel />
+                  </HeaderStatusProvider>
                 </DaySelectionProvider>
               </ForecastProvider>
             </ChainProvider>
@@ -111,8 +116,8 @@ const gpsButton = () => screen.getByRole("button", { name: "Current location" })
 const fieldIcon = () => gpsButton().querySelector("svg")!.getAttribute("data-icon");
 const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
-describe("change of place (REQ-751)", () => {
-  it("on a phone the field's symbol turns while the new place loads; no message over the chart", async () => {
+describe("change of place (REQ-751, REQ-955)", () => {
+  it("REQ-955: on a phone the field's symbol turns after the delay while the new place loads; no text, no card", async () => {
     fakeDevice(true);
     const { loader, pending } = pendingLoader();
     renderPage(loader);
@@ -125,11 +130,13 @@ describe("change of place (REQ-751)", () => {
     expect(chart).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Innsbruck" }));
+    // A load shorter than LOADING_DELAY_MS shows nothing (REQ-955).
+    expect(fieldIcon()).toBe("gps");
+    await wait(LOADING_DELAY_MS + 50);
     expect(fieldIcon()).toBe("refresh");
     expect(gpsButton().hasAttribute("data-loading")).toBe(true);
     expect(gpsButton().querySelector("svg")!.classList.contains("location__loading-icon")).toBe(true);
-    // Also once the load takes a while: no message anywhere, the previous chart and days stay.
-    await wait(UPDATING_DELAY_MS + 50);
+    // No message anywhere, the previous chart and days stay.
     expect(screen.queryByTestId("forecast-loading")).toBeNull();
     expect(document.querySelector(".meteogram__status")).toBeNull();
     expect(screen.getByTestId("day-slider-loading").hasAttribute("data-loading")).toBe(false);
@@ -155,7 +162,7 @@ describe("change of place (REQ-751)", () => {
     await act(async () => pending[1]!(forecastFixture()));
   });
 
-  it("the desktop keeps the GPS symbol and shows \"Updating forecast…\" over the chart (REQ-497)", async () => {
+  it("REQ-955: a PC keeps the GPS symbol and shows the one display in the header row, nothing over the chart", async () => {
     fakeDevice(false);
     const { loader, pending } = pendingLoader();
     renderPage(loader);
@@ -164,10 +171,13 @@ describe("change of place (REQ-751)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Innsbruck" }));
     expect(fieldIcon()).toBe("gps");
-    await wait(UPDATING_DELAY_MS + 50);
+    await wait(LOADING_DELAY_MS + 50);
+    expect(fieldIcon()).toBe("gps");
     const message = screen.getByTestId("forecast-loading");
-    expect(message.textContent).toBe("Updating forecast…");
-    expect(message.closest('[data-region="meteogram"]')).not.toBeNull();
+    expect(message.textContent).toBe("Loading forecast…");
+    expect(message.closest(".location__status-slot")).not.toBeNull();
+    expect(message.closest('[data-region="meteogram"]')).toBeNull();
+    expect(screen.queryByTestId("day-slider-loading")).toBeNull();
 
     await act(async () => pending[1]!(forecastFixture({ name: "Innsbruck" })));
     expect(screen.queryByTestId("forecast-loading")).toBeNull();
@@ -191,6 +201,7 @@ describe("change of place (REQ-751)", () => {
     await act(async () => pending[0]!(forecastFixture()));
     await screen.findByTestId("meteogram-scroll");
     fireEvent.click(screen.getByRole("button", { name: "Innsbruck" }));
+    await wait(LOADING_DELAY_MS + 50);
     const icon = gpsButton().querySelector("svg")!;
     expect(icon.getAttribute("viewBox")).toBe("0 0 24 24");
     expect(icon.children).toHaveLength(1);

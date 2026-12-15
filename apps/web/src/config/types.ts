@@ -11,8 +11,17 @@ export interface Place {
   name: string;
   lat: number;
   lon: number;
-  /** Metres above sea level. */
+  /**
+   * Metres above sea level, as shown: from the elevation API (terrain model) at the coordinates, from the
+   * configuration, or `fallbackElevation` once the API had no value (REQ-952).
+   */
   elevation?: number;
+  /**
+   * Elevation that only stands in when the elevation API has no value (error, daily limit; REQ-952): the one the place
+   * search gave, or one stored before REQ-952, which may come from the search. Never shown before the API answered.
+   * Together with `elevation` it marks a place whose elevation is this stand-in, asked for again at the next visit.
+   */
+  fallbackElevation?: number;
 }
 
 /**

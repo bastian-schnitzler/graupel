@@ -15,11 +15,14 @@
  *     "map": "maptoolkit",
  *     "startLocation": "gps", "modelHeaders": false, "daySlider": false, "days": 3,
  *     "dewPoint": "on", "relativeHumidity": "on", "scaleToVisibleRange": false, "legend": false,
- *     "archiveDays": 90, "historySlider": true, "hideInstallButton": true
+ *     "archiveDays": 90, "historySlider": true, "hideInstallButton": true, "avalancheButton": true,
+ *     "modelSwitch": true
  *   },
  *   "favorites": [
  *     { "name": "Matterhorn", "lat": 45.9763, "lon": 7.6586, "elevation": 4478 },
- *     { "name": "Hausberg", "lat": 47.1718, "lon": 12.6806, "mapPoint": true }
+ *     { "name": "Hausberg", "lat": 47.1718, "lon": 12.6806, "mapPoint": true },
+ *     { "name": "Innsbruck", "lat": 47.2692, "lon": 11.4041,
+ *       "switches": [{ "category": "short", "rank": 0, "model": "meteofrance_arome_france" }] }
  *   ]
  * }
  * ```
@@ -42,17 +45,24 @@
  * leaves the choice as it is, default `"unlimited"`); `settings.historySlider` whether the installed app on a phone
  * shows the history slider, `true` or `false` (REQ-686; a file without it leaves the choice as it is, default `false`);
  * `settings.hideInstallButton` whether the website hides its install button, `true` or `false` (REQ-809; a file without
- * it leaves the choice as it is, default `false`).
+ * it leaves the choice as it is, default `false`); `settings.avalancheButton` whether the page shows the avalanche
+ * report button, `true` or `false` (REQ-920; a file without it leaves the choice as it is, default `false`);
+ * `settings.modelSwitch` whether models of the weather chain can be switched, `true` or `false` (REQ-932; a file
+ * without it leaves the choice as it is, default `false`).
  * All but `language` and `colorMode` were added later with the same
  * version, so older files may lack them. A favourite with `"mapPoint": true` is a point picked on the map that can be renamed
  * (REQ-489, added with the same version); its `name` is empty until it is renamed (REQ-536, shown by its coordinates;
- * older files may carry the generic map-point name of a language, read as empty).
- * On import `favorites` are added to the current favourites (REQ-817, `mergeFavorites`): none is removed, a place
- * that is already a favourite is not added again (a place listed twice in the file is kept once). What the file
+ * older files may carry the generic map-point name of a language, read as empty). A favourite with `switches` opens
+ * with these switched models of the weather chain (REQ-936, added with the same version): each a slot (`category`
+ * `short`, `medium` or `long`, `rank` from 0) and the catalogue id of its `model`; without them it opens with the auto
+ * chain, so one place may stand in the list more than once with different switches.
+ * On import `favorites` are added to the current favourites (REQ-817, `mergeFavorites`): none is removed, an entry
+ * that is already a favourite (the same place with the same switches) is not added again (an entry listed twice in
+ * the file is kept once). What the file
  * leaves out stays unchanged on import. A new setting adds an optional field to `settings` (same version); the
  * version only rises when older files can no longer be read as before.
  */
-import type { MapProvider, StartLocation } from "../config/index.ts";
+import type { MapProvider, Place, StartLocation } from "../config/index.ts";
 import { isLanguage, type Language } from "../i18n/index.ts";
 import { isColorMode, type ColorMode } from "./colorMode.ts";
 import {
@@ -63,8 +73,9 @@ import {
 } from "@graupel/meteogram";
 import { isArchiveDays, isDayCount, isStartLocation, type ArchiveDays, type DayCount } from "./displaySettings.ts";
 import { isMapProvider } from "./mapProvider.ts";
-import { toFavorite, type Favorite } from "./favorites.ts";
-import { isPlace, samePlace, toPlace } from "./place.ts";
+import { sameFavorite, toFavorite, type Favorite } from "./favorites.ts";
+import { parseSwitches } from "./modelSwitch.ts";
+import { isPlace, toPlace } from "./place.ts";
 
 export const SETTINGS_FILE_FORMAT = "graupel-settings";
 export const SETTINGS_FILE_VERSION = 1;
@@ -109,6 +120,10 @@ export interface SettingsData {
   historySlider?: boolean;
   /** Whether the website hides its install button (REQ-809). */
   hideInstallButton?: boolean;
+  /** Whether the page shows the avalanche report button (REQ-920). */
+  avalancheButton?: boolean;
+  /** Whether models of the weather chain can be switched (REQ-932). */
+  modelSwitch?: boolean;
 }
 
 /** Contents of a settings file after the check. */
@@ -123,14 +138,31 @@ export type SettingsFileError = "invalid" | "newer" | "content";
 
 export type SettingsFileResult = { ok: true; value: SettingsFile } | { ok: false; error: SettingsFileError };
 
+/**
+ * A place as the file has it: its elevation, else the stand-in of a place whose elevation is still to be asked for
+ * (REQ-952: from the place search or stored before), so the file keeps the format and older versions read it as before.
+ * An import takes the elevation as it is, like one of config.json.
+ */
+function filePlace<T extends Place>(place: T): T {
+  const result: T = { ...place };
+  if (result.elevation === undefined && result.fallbackElevation !== undefined) result.elevation = result.fallbackElevation;
+  delete result.fallbackElevation;
+  return result;
+}
+
 /** JSON text of an export file (formatted, ends with a newline). */
 export function serializeSettingsFile(file: SettingsFile, exported: Date = new Date()): string {
+  const { startLocation } = file.settings;
+  const settings =
+    startLocation && typeof startLocation === "object"
+      ? { ...file.settings, startLocation: filePlace(startLocation) }
+      : file.settings;
   const body = {
     format: SETTINGS_FILE_FORMAT,
     version: SETTINGS_FILE_VERSION,
     exported: exported.toISOString(),
-    settings: file.settings,
-    ...(file.favorites ? { favorites: file.favorites.map(toFavorite) } : {}),
+    settings,
+    ...(file.favorites ? { favorites: file.favorites.map((favorite) => filePlace(toFavorite(favorite))) } : {}),
   };
   return `${JSON.stringify(body, null, 2)}\n`;
 }
@@ -214,6 +246,16 @@ function parseSettings(value: unknown): SettingsData | null {
     if (typeof hideInstallButton !== "boolean") return null;
     settings.hideInstallButton = hideInstallButton;
   }
+  if ("avalancheButton" in value) {
+    const { avalancheButton } = value;
+    if (typeof avalancheButton !== "boolean") return null;
+    settings.avalancheButton = avalancheButton;
+  }
+  if ("modelSwitch" in value) {
+    const { modelSwitch } = value;
+    if (typeof modelSwitch !== "boolean") return null;
+    settings.modelSwitch = modelSwitch;
+  }
   // Unknown settings (e.g. from a later release with the same version) are skipped.
   return settings;
 }
@@ -235,11 +277,13 @@ export function parseSettingsFile(text: string): SettingsFileResult {
   if (!settings) return { ok: false, error: "content" };
   const value: SettingsFile = { settings };
   if (data.favorites !== undefined) {
-    if (!Array.isArray(data.favorites) || !data.favorites.every(isPlace)) return { ok: false, error: "content" };
-    // A place listed twice is kept once (first entry), as marking it in the picker would do.
-    value.favorites = data.favorites
-      .filter((place, index, all) => all.findIndex((other) => samePlace(other, place)) === index)
-      .map(toFavorite);
+    const valid = (entry: unknown) =>
+      isPlace(entry) && parseSwitches((entry as { switches?: unknown }).switches) !== null;
+    if (!Array.isArray(data.favorites) || !data.favorites.every(valid)) return { ok: false, error: "content" };
+    // An entry listed twice (same place, same switches, REQ-936) is kept once (first entry), as marking it would do.
+    value.favorites = (data.favorites as Place[])
+      .map(toFavorite)
+      .filter((favorite, index, all) => all.findIndex((other) => sameFavorite(other, favorite)) === index);
   }
   return { ok: true, value };
 }

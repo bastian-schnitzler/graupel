@@ -80,6 +80,12 @@ export {
   readHideInstallButton,
   setHideInstallButton,
   useHideInstallButton,
+  AVALANCHE_BUTTON_STORAGE_KEY,
+  DEFAULT_AVALANCHE_BUTTON,
+  avalancheButtonChoice,
+  readAvalancheButton,
+  setAvalancheButton,
+  useAvalancheButton,
   DAYS_STORAGE_KEY,
   DAY_SLIDER_STORAGE_KEY,
   DEFAULT_DEW_POINT,
@@ -141,16 +147,21 @@ export {
   FAVORITES_REPLACED_EVENT,
   FAVORITES_STORAGE_KEY,
   favoriteName,
+  hasFavorite,
   isMapPointFavorite,
   mergeFavorites,
   readStoredFavorites,
   replaceFavorites,
+  sameFavorite,
+  shownFavorites,
   storeFavorites,
   toFavorite,
+  toggleFavorite,
   useFavorites,
   type FavoritesApi,
   type Favorite,
 } from "./favorites.ts";
+export { useFavoriteSwitches } from "./favoriteSwitches.ts";
 export {
   SETTINGS_FILE_FORMAT,
   SETTINGS_FILE_MAX_BYTES,
@@ -166,14 +177,20 @@ export {
   type SettingsFileResult,
 } from "./settingsFile.ts";
 export {
+  ELEVATION_CHECKED_KEY,
   GPS_PLACE_NAMES,
   LEGACY_MAP_POINT_NAMES,
+  fromStoredPlace,
   isPlace,
   keptPlace,
   ownName,
   placeKey,
   samePlace,
   toPlace,
+  toStoredPlace,
+  withFallbackElevation,
+  withTerrainElevation,
+  type StoredPlace,
 } from "./place.ts";
 export { formatCoordinates, placeLabel } from "./placeLabel.ts";
 export {
@@ -192,7 +209,39 @@ export {
   type ChainSelection,
   type HourSpan,
   type ModelMeta,
+  type SwitchOptions,
 } from "./chain.ts";
+export {
+  DEFAULT_MODEL_SWITCH,
+  MEDIUM_MAX_HOURS,
+  MODEL_SWITCH_STORAGE_KEY,
+  SHORT_MAX_HOURS,
+  applySwitchLinks,
+  catalogueHours,
+  chainSlots,
+  fitsBetween,
+  hasAlternative,
+  isSwitchableModel,
+  modelSwitchChoice,
+  openSwitchDialog,
+  parseSwitches,
+  readModelSwitch,
+  sameSwitches,
+  setModelSwitch,
+  sortedSwitches,
+  switchCandidates,
+  switchesFit,
+  switchesKey,
+  timeCategory,
+  useModelSwitch,
+  useSwitchDialogRequest,
+  withSwitch,
+  type ChainSlot,
+  type ModelSwitch,
+  type SwitchDialogRequest,
+  type SwitchedLink,
+  type TimeCategory,
+} from "./modelSwitch.ts";
 export {
   CLOUD_CHAIN_STORAGE_KEY,
   LEGACY_MODEL_CHAIN_STORAGE_KEY,
@@ -211,6 +260,7 @@ export {
   CARD_BACKGROUNDS,
   CHAIN_BASE_COLORS,
   CHAIN_SHARES,
+  SWITCHED_BASE_COLOR,
   TEXT_DARK,
   TEXT_LIGHT,
   chainShades,
@@ -261,6 +311,14 @@ export {
 export { MAP_DIALOG_OPEN_CLASS, isMapDialogOpen } from "./mapDialog.ts";
 export { readSideInsets, type SideInsets } from "./safeArea.ts";
 export { KEYBOARD_ATTRIBUTE, initKeyboardInput, isKeyboardUse } from "./keyboardInput.ts";
+export {
+  LOCKED_VIEWPORT_CONTENT,
+  NO_PAGE_ZOOM_ATTRIBUTE,
+  VIEWPORT_CONTENT,
+  initPageZoom,
+  isPageZoomLocked,
+  viewportContent,
+} from "./pageZoom.ts";
 export { DIALOG_GUTTER_CLASS, DIALOG_OPEN_CLASS, isPageScrollLocked, lockPageScroll } from "./scrollLock.ts";
 export {
   ForecastOverride,
@@ -276,6 +334,19 @@ export {
   type ForecastState,
   type ForecastStatus,
 } from "./forecast.ts";
+export {
+  LOADING_DELAY_MS,
+  LoadingIndicatorProvider,
+  createLoadingIndicator,
+  useLoadingInHeader,
+  useLoadingIndicator,
+  useLoadingIndicatorStore,
+  useLoadingTask,
+  type LoadingEvent,
+  type LoadingIndicatorProviderProps,
+  type LoadingIndicatorState,
+  type LoadingIndicatorStore,
+} from "./loadingIndicator.tsx";
 export {
   FORECAST_FAILURES,
   FORECAST_FAILURE_DETAIL,
